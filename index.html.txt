@@ -1,0 +1,2627 @@
+<!DOCTYPE html>
+<html lang="si" class="dark">
+<head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3b82f6">
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SL Lab Electronic - ඉලෙක්ට්‍රොනික පරිපථ විද්‍යාගාරය</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Sinhala, Tamil, Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Sinhala"', '"Noto Sans Tamil"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.8); }
+
+        /* Theme Variations */
+        body.theme-dark { background-color: #030712; color: #f8fafc; }
+        body.theme-light { background-color: #f1f5f9; color: #0f172a; }
+        body.theme-neon { background-color: #04040a; color: #00f0ff; }
+
+        body.theme-light header,
+        body.theme-light aside,
+        body.theme-light .panel-bg {
+            background-color: #ffffff !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        body.theme-light .sub-card {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #1e293b !important;
+        }
+        body.theme-neon header,
+        body.theme-neon aside {
+            background-color: #070712 !important;
+            border-color: rgba(0, 240, 255, 0.3) !important;
+        }
+
+        /* 3D Perspective Workbench */
+        .stage-container {
+            perspective: 1500px;
+            overflow: auto;
+        }
+        .workbench-plane {
+            transform-style: preserve-3d;
+            transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255,255,255,0.08);
+        }
+        .workbench-plane.is-3d {
+            box-shadow: 0 45px 90px rgba(0, 0, 0, 0.9), 0 14px 0 #1e293b, 0 16px 30px rgba(0,0,0,0.95);
+        }
+
+        /* Parallel Dotted Grid */
+        .dot-grid {
+            background-image: radial-gradient(circle, rgba(148, 163, 184, 0.45) 2px, transparent 2px);
+            background-size: 24px 24px;
+            background-position: 12px 12px;
+        }
+        body.theme-light .dot-grid {
+            background-image: radial-gradient(circle, rgba(71, 85, 105, 0.45) 2px, transparent 2px);
+            background-color: #ffffff !important;
+        }
+        body.theme-neon .dot-grid {
+            background-image: radial-gradient(circle, rgba(0, 240, 255, 0.45) 2px, transparent 2px);
+            background-color: #030308 !important;
+            box-shadow: 0 0 35px rgba(0, 240, 255, 0.2);
+        }
+
+        /* Component Nodes */
+        .comp-node {
+            transform-style: preserve-3d;
+            transition: filter 0.2s, outline 0.15s;
+            user-select: none;
+        }
+        .is-3d .comp-node {
+            filter: drop-shadow(0 10px 8px rgba(0,0,0,0.7));
+        }
+        .comp-node.selected {
+            outline: 2px solid #38bdf8;
+            outline-offset: 4px;
+            border-radius: 8px;
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        /* Pin Terminals */
+        .pin-dot {
+            transition: transform 0.15s, background-color 0.15s;
+            cursor: crosshair;
+        }
+        .pin-dot:hover {
+            transform: scale(1.65);
+            background-color: #38bdf8 !important;
+            box-shadow: 0 0 12px #38bdf8;
+        }
+        .pin-dot.active-pin {
+            transform: scale(1.85);
+            background-color: #facc15 !important;
+            box-shadow: 0 0 15px #facc15;
+        }
+
+        /* Hardware Animations */
+        @keyframes spinMotor {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .motor-spinning {
+            animation: spinMotor var(--spin-speed, 0.35s) linear infinite;
+        }
+
+        @keyframes buzzVibrate {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-1.5px, 1.5px); }
+            50% { transform: translate(1.5px, -1.5px); }
+            75% { transform: translate(-1.5px, -1.5px); }
+        }
+        .buzzer-active {
+            animation: buzzVibrate 0.08s linear infinite;
+        }
+
+        @keyframes ledPulse {
+            0%, 100% { opacity: 0.85; }
+            50% { opacity: 1; }
+        }
+        .led-glow-active {
+            animation: ledPulse 0.4s ease-in-out infinite;
+        }
+
+        @keyframes smokeRise {
+            0% { transform: translateY(0) scale(0.8); opacity: 0.85; }
+            100% { transform: translateY(-18px) scale(1.5); opacity: 0; }
+        }
+        .smoke-puff {
+            animation: smokeRise 1.2s ease-out infinite;
+        }
+    </style>
+</head>
+<body class="theme-dark h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- Top Header Bar -->
+    <header class="h-14 bg-slate-900 border-b border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 z-30">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 shrink-0">
+                <i data-lucide="cpu" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base sm:text-lg tracking-tight bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent leading-tight">
+                    SL Lab Electronic
+                </h1>
+                <p id="ui-subtitle" class="text-[10px] text-slate-400 hidden sm:block">විස්තීර්ණ ඉලෙක්ට්‍රොනික පරිපථ විද්‍යාගාරය</p>
+            </div>
+        </div>
+
+        <!-- Center Action Toolbar -->
+        <div class="flex items-center gap-1 bg-slate-800/80 p-1 rounded-xl border border-slate-700/60">
+            <button id="btn-undo" onclick="undo()" title="Undo (Ctrl+Z)" class="p-1.5 sm:p-2 rounded-lg hover:bg-slate-700 text-slate-300 disabled:opacity-30 transition">
+                <i data-lucide="undo-2" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-redo" onclick="redo()" title="Redo (Ctrl+Y)" class="p-1.5 sm:p-2 rounded-lg hover:bg-slate-700 text-slate-300 disabled:opacity-30 transition">
+                <i data-lucide="redo-2" class="w-4 h-4"></i>
+            </button>
+            <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+            <button onclick="openSaveModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-slate-700 text-xs font-medium text-emerald-400 transition">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span id="ui-save" class="hidden md:inline">සුරකින්න</span>
+            </button>
+            <button onclick="openLoadModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-slate-700 text-xs font-medium text-amber-400 transition">
+                <i data-lucide="folder-open" class="w-4 h-4"></i>
+                <span id="ui-load" class="hidden md:inline">ව්‍යාපෘති</span>
+            </button>
+            <button onclick="clearBoard()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-rose-950/60 text-xs font-medium text-rose-400 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span id="ui-clear" class="hidden lg:inline">මකන්න</span>
+            </button>
+            <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+            <!-- Simulate Toggle -->
+            <button id="btn-sim" onclick="toggleSimulation()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition">
+                <i id="icon-sim" data-lucide="play" class="w-4 h-4 fill-current"></i>
+                <span id="ui-sim-btn">ක්‍රියාත්මක</span>
+            </button>
+        </div>
+
+        <!-- Right Controls: Theme, Sound & Strictly 3 Languages -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <select id="theme-selector" onchange="changeTheme(this.value)" title="Theme" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-xl px-2 py-1.5 focus:outline-none focus:border-cyan-500 hidden sm:block">
+                <option value="dark">Dark Lab</option>
+                <option value="light">Light Mode</option>
+                <option value="neon">Neon Cyber</option>
+            </select>
+
+            <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 transition" title="Toggle Audio">
+                <i id="icon-sound" data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Strictly 3 Languages: Sinhala, English, Tamil -->
+            <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+                <button onclick="setLanguage('si')" id="lang-si" class="px-2 py-1 rounded-lg text-xs font-semibold transition bg-cyan-600 text-white">සිංහල</button>
+                <button onclick="setLanguage('en')" id="lang-en" class="px-2 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">EN</button>
+                <button onclick="setLanguage('ta')" id="lang-ta" class="px-2 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">தமிழ்</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Layout -->
+    <div class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- Left Sidebar: Categorized Tabs, AI Circuit Search & Beginner Tutorials -->
+        <aside class="w-full md:w-80 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 flex flex-col shrink-0 z-20 max-h-[38vh] md:max-h-full">
+            <!-- 7 Categorized Tabs -->
+            <div class="grid grid-cols-7 md:grid-cols-4 gap-1 p-2 bg-slate-950/50 border-b border-slate-800">
+                <button onclick="selectTab('batteries')" id="tab-batteries" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium bg-cyan-600/20 text-cyan-400 border border-cyan-500/40 transition">
+                    <i data-lucide="battery-charging" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-batteries" class="truncate w-full text-center">බැටරි</span>
+                </button>
+                <button onclick="selectTab('lights')" id="tab-lights" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-slate-400 hover:bg-slate-800 border border-transparent transition">
+                    <i data-lucide="lightbulb" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-lights" class="truncate w-full text-center">ලයිට්</span>
+                </button>
+                <button onclick="selectTab('resistors')" id="tab-resistors" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-slate-400 hover:bg-slate-800 border border-transparent transition">
+                    <i data-lucide="activity" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-resistors" class="truncate w-full text-center">ප්‍රතිරෝධක</span>
+                </button>
+                <button onclick="selectTab('motors')" id="tab-motors" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-slate-400 hover:bg-slate-800 border border-transparent transition">
+                    <i data-lucide="fan" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-motors" class="truncate w-full text-center">මෝටර්</span>
+                </button>
+                <button onclick="selectTab('semiconductors')" id="tab-semiconductors" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-slate-400 hover:bg-slate-800 border border-transparent transition">
+                    <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-semiconductors" class="truncate w-full text-center">IC/ඩයෝඩ</span>
+                </button>
+                <button onclick="selectTab('circuits')" id="tab-circuits" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-amber-400 hover:bg-slate-800 border border-transparent transition">
+                    <i data-lucide="sparkles" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-circuits" class="truncate w-full text-center">AI පරිපථ</span>
+                </button>
+                <button onclick="selectTab('tutorials')" id="tab-tutorials" class="cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-emerald-400 hover:bg-slate-800 border border-transparent transition">
+                    <i data-lucide="book-open" class="w-4 h-4 mb-0.5"></i>
+                    <span id="ui-tab-tutorials" class="truncate w-full text-center">මඟපෙන්වීම්</span>
+                </button>
+            </div>
+
+            <!-- Category Title & Tip -->
+            <div class="px-3 py-2 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/90">
+                <span id="ui-active-cat-title" class="text-xs font-bold uppercase tracking-wider text-cyan-400 truncate">බැටරි</span>
+                <span id="ui-drag-hint" class="text-[10px] text-slate-400 shrink-0">Click කර එක් කරන්න</span>
+            </div>
+
+            <!-- Dynamic Palette Container -->
+            <div id="palette-content" class="flex-1 overflow-y-auto p-2.5 grid grid-cols-2 gap-2 content-start">
+                <!-- Populated by JS -->
+            </div>
+        </aside>
+
+        <!-- Center Stage: Parallel Dotted-Grid Workbench (2D / 3D) -->
+        <main class="flex-1 relative bg-slate-950 flex flex-col overflow-hidden">
+            
+            <!-- Floating Top Controls on Canvas -->
+            <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                
+                <!-- 2D / 3D View Switcher & Stage Rotator -->
+                <div class="flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-700/70 shadow-xl pointer-events-auto">
+                    <button id="btn-view-2d" onclick="setViewMode('2d')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition bg-cyan-600 text-white">
+                        2D පෙනුම
+                    </button>
+                    <button id="btn-view-3d" onclick="setViewMode('3d')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:bg-slate-800 flex items-center gap-1">
+                        <i data-lucide="box" class="w-3.5 h-3.5"></i>
+                        <span id="ui-3d-btn">3D පෙනුම</span>
+                    </button>
+
+                    <!-- 3D Tilt & Rotation Controls -->
+                    <div id="controls-3d" class="hidden items-center gap-1 pl-2 border-l border-slate-700">
+                        <button onclick="rotateStage(-15, 0)" title="Turn Left" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="rotateStage(15, 0)" title="Turn Right" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+                            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="rotateStage(0, 8)" title="Tilt Up" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+                            <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="rotateStage(0, -8)" title="Tilt Down" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="resetStageView()" title="Reset 3D View" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-cyan-400">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Component Rotate (90°) & Wire Color Selector -->
+                <div class="flex items-center gap-2 bg-slate-900/90 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-slate-700/70 shadow-xl pointer-events-auto">
+                    <button onclick="rotateSelectedComponent()" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-600/85 hover:bg-cyan-500 text-white text-xs font-bold transition" title="Rotate Selected Component 90° (R)">
+                        <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                        <span id="ui-rotate-btn">Rotate 90°</span>
+                    </button>
+                    <div class="w-px h-5 bg-slate-700"></div>
+                    <span id="ui-wire-color" class="text-[11px] font-medium text-slate-400">වයර්:</span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="setWireColor('#ef4444')" class="w-4 h-4 rounded-full bg-red-500 ring-2 ring-offset-2 ring-offset-slate-900 ring-white wire-color-btn" data-color="#ef4444"></button>
+                        <button onclick="setWireColor('#3b82f6')" class="w-4 h-4 rounded-full bg-blue-500 wire-color-btn" data-color="#3b82f6"></button>
+                        <button onclick="setWireColor('#22c55e')" class="w-4 h-4 rounded-full bg-green-500 wire-color-btn" data-color="#22c55e"></button>
+                        <button onclick="setWireColor('#eab308')" class="w-4 h-4 rounded-full bg-yellow-500 wire-color-btn" data-color="#eab308"></button>
+                    </div>
+                    <button id="btn-cancel-wire" onclick="cancelWiring()" class="hidden ml-1 px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-bold">
+                        ESC
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Breadboard Viewport -->
+            <div id="stage-viewport" class="flex-1 stage-container flex items-center justify-center p-4 sm:p-8 relative">
+                <div id="workbench" class="workbench-plane dot-grid relative w-[960px] h-[640px] bg-slate-900/95 rounded-2xl border-2 border-slate-700/80 shrink-0">
+                    <!-- Power Rail Markings -->
+                    <div class="absolute top-1.5 left-4 right-4 flex justify-between text-[10px] font-mono text-slate-500 pointer-events-none">
+                        <span class="text-rose-500/80 font-bold">+ VCC POSITIVE RAIL ----------------------------------------------------------------------------------</span>
+                        <span>SL-LAB-PRO</span>
+                    </div>
+                    <div class="absolute bottom-1.5 left-4 right-4 flex justify-between text-[10px] font-mono text-slate-500 pointer-events-none">
+                        <span class="text-blue-400/80 font-bold">- GND NEGATIVE RAIL ----------------------------------------------------------------------------------</span>
+                        <span>24mm MATRIX</span>
+                    </div>
+
+                    <!-- Wires SVG Overlay -->
+                    <svg id="wires-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
+
+                    <!-- Components Layer -->
+                    <div id="components-layer" class="absolute inset-0 z-20"></div>
+                </div>
+            </div>
+
+            <!-- Bottom Status Bar -->
+            <div class="h-8 bg-slate-900/95 border-t border-slate-800 px-4 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+                <div class="flex items-center gap-2 truncate">
+                    <span id="sim-indicator" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+                    <span id="ui-status-text" class="truncate">සූදානම්. උපාංග එක් කර අග්‍ර (Pins) මත ක්ලික් කර වයර් අමුණන්න.</span>
+                </div>
+                <div class="hidden sm:flex items-center gap-3 font-mono text-[10px] shrink-0">
+                    <span>GRID: 40x26 DOTS</span>
+                    <span id="ui-angle-info">2D FLAT</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar: Properties Inspector & Ohm's Law / Fault Analyzer -->
+        <aside class="w-full md:w-80 bg-slate-900 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col shrink-0 z-20 max-h-[34vh] md:max-h-full overflow-y-auto">
+            
+            <!-- Component Properties -->
+            <div class="p-3 border-b border-slate-800">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 id="ui-prop-title" class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                        <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+                        <span>උපාංග ගුණාංග</span>
+                    </h2>
+                    <div id="comp-actions" class="hidden flex items-center gap-1">
+                        <button onclick="rotateSelectedComponent()" title="Rotate 90°" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="deleteSelectedComponent()" title="Delete" class="p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-400">
+                            <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="inspector-content" class="sub-card text-xs text-slate-400 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+                    <p id="ui-no-selection">අගයන් වෙනස් කිරීමට පුවරුවේ ඇති උපාංගයක් තෝරන්න.</p>
+                </div>
+            </div>
+
+            <!-- Ohm's Law & Fault Detection Dashboard -->
+            <div class="p-3 flex-1 flex flex-col">
+                <h2 id="ui-ohms-title" class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5 mb-2">
+                    <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                    <span>ඕම් නියමය (Ohm's Law: V = I × R)</span>
+                </h2>
+
+                <div class="sub-card bg-gradient-to-br from-slate-800/80 to-slate-900 rounded-xl p-3 border border-slate-700/70 mb-3">
+                    <div class="grid grid-cols-2 gap-2 text-center font-mono">
+                        <div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">
+                            <div id="ui-lbl-voltage" class="text-[10px] text-slate-400 font-sans">වෝල්ටීයතාව (V)</div>
+                            <div id="ohm-v" class="text-base font-bold text-rose-400">0.00 V</div>
+                        </div>
+                        <div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">
+                            <div id="ui-lbl-current" class="text-[10px] text-slate-400 font-sans">ධාරාව (I)</div>
+                            <div id="ohm-i" class="text-base font-bold text-cyan-400">0.00 mA</div>
+                        </div>
+                        <div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">
+                            <div id="ui-lbl-resistance" class="text-[10px] text-slate-400 font-sans">ප්‍රතිරෝධය (R)</div>
+                            <div id="ohm-r" class="text-base font-bold text-amber-400">0 Ω</div>
+                        </div>
+                        <div class="bg-slate-950/80 p-2 rounded-lg border border-slate-800">
+                            <div id="ui-lbl-power" class="text-[10px] text-slate-400 font-sans">ක්ෂමතාව (P)</div>
+                            <div id="ohm-p" class="text-base font-bold text-emerald-400">0.00 mW</div>
+                        </div>
+                    </div>
+
+                    <div id="ohm-explanation" class="mt-2.5 text-[11px] leading-relaxed text-slate-300 bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/60">
+                        පරිපථය සම්බන්ධ කර 'ක්‍රියාත්මක' ඔබන්න.
+                    </div>
+                </div>
+
+                <!-- Short Circuit / Overcurrent Fault Alerts -->
+                <div id="circuit-alerts" class="space-y-2"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Save Project Modal -->
+    <div id="modal-save" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 shadow-2xl">
+            <h3 id="ui-modal-save-title" class="text-base font-bold text-white mb-1">ව්‍යාපෘතිය සුරකින්න</h3>
+            <p id="ui-modal-save-desc" class="text-xs text-slate-400 mb-4">ඔබ නිර්මාණය කළ පරිපථයට නමක් ලබා දී සුරකින්න.</p>
+            <input type="text" id="save-project-name" placeholder="උදා: මගේ Car Headlight පරිපථය" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500 mb-4">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModals()" id="ui-btn-cancel" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300">අවලංගු කරන්න</button>
+                <button onclick="confirmSaveProject()" id="ui-btn-confirm-save" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">සුරකින්න</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load Projects Modal -->
+    <div id="modal-load" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-5 shadow-2xl flex flex-col max-h-[80vh]">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="ui-modal-load-title" class="text-base font-bold text-white">සුරැකි ව්‍යාපෘති</h3>
+                <button onclick="closeModals()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="saved-projects-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Beginner Tutorial Modal -->
+    <div id="modal-tutorial" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xl p-6 shadow-2xl flex flex-col max-h-[85vh]">
+            <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+                <h3 id="tut-modal-title" class="text-base sm:text-lg font-bold text-emerald-400">Tutorial</h3>
+                <button onclick="closeTutorialModal()" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="tut-modal-body" class="flex-1 overflow-y-auto space-y-3 text-xs leading-relaxed text-slate-300 pr-1"></div>
+            <div class="mt-4 pt-3 border-t border-slate-800 flex justify-end gap-2">
+                <button onclick="closeTutorialModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Close</button>
+                <button onclick="loadTutorialCircuit()" id="tut-load-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1.5">
+                    <i data-lucide="zap" class="w-4 h-4"></i>
+                    <span id="ui-tut-load-txt">පරිපථය පුවරුවට ගන්න</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-11 right-4 bg-slate-800 border border-cyan-500/60 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <i data-lucide="info" class="w-4 h-4 text-cyan-400"></i>
+        <span id="toast-msg">Notification</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. MULTILINGUAL DICTIONARY (STRICTLY SINHALA, ENGLISH, TAMIL)
+        // =========================================================================
+        const I18N = {
+            si: {
+                subtitle: "විස්තීර්ණ ඉලෙක්ට්‍රොනික පරිපථ විද්‍යාගාරය",
+                save: "සුරකින්න",
+                load: "ව්‍යාපෘති",
+                clear: "මකන්න",
+                runSim: "ක්‍රියාත්මක",
+                stopSim: "නවත්වන්න",
+                tabBatteries: "බැටරි",
+                tabLights: "ලයිට්",
+                tabResistors: "ප්‍රතිරෝධක",
+                tabMotors: "මෝටර්",
+                tabSemiconductors: "IC/ඩයෝඩ",
+                tabCircuits: "AI පරිපථ",
+                tabTutorials: "මඟපෙන්වීම්",
+                dragHint: "R ඔබා Rotate කරන්න",
+                view2d: "2D පෙනුම",
+                view3d: "3D පෙනුම",
+                rotateBtn: "Rotate 90°",
+                wireColor: "වයර්:",
+                statusReady: "සූදානම්. උපාංග එක් කර අග්‍ර මත ක්ලික් කර වයර් අමුණන්න.",
+                statusWiring: "දෙවන අග්‍රය මත ක්ලික් කර වයරය සම්පූර්ණ කරන්න.",
+                statusRunning: "පරිපථය සජීවීව ක්‍රියාත්මක වේ...",
+                propTitle: "උපාංග ගුණාංග",
+                noSelection: "අගයන් වෙනස් කිරීමට පුවරුවේ ඇති උපාංගයක් තෝරන්න.",
+                ohmsTitle: "ඕම් නියමය (V = I × R)",
+                lblVoltage: "වෝල්ටීයතාව (V)",
+                lblCurrent: "ධාරාව (I)",
+                lblResistance: "ප්‍රතිරෝධය (R)",
+                lblPower: "ක්ෂමතාව (P)",
+                ohmDefault: "පරිපථය සම්බන්ධ කර 'ක්‍රියාත්මක' ඔබන්න.",
+                modalSaveTitle: "ව්‍යාපෘතිය සුරකින්න",
+                modalSaveDesc: "ඔබ නිර්මාණය කළ පරිපථයට නමක් ලබා දෙන්න.",
+                btnCancel: "අවලංගු කරන්න",
+                btnConfirmSave: "සුරකින්න",
+                modalLoadTitle: "සුරැකි ව්‍යාපෘති",
+                noSavedProjects: "තවමත් සුරැකි ව්‍යාපෘති නොමැත.",
+                searchPlaceholder: "උදා: Car Headlight, Solar, Alarm, Short...",
+                aiGenBtn: "AI පරිපථය සාදන්න",
+                loadCircuitBtn: "පුවරුවට ගන්න",
+                valResistance: "ප්‍රතිරෝධය (Ω)",
+                valVoltage: "වෝල්ටීයතාව (V)",
+                valLight: "ආලෝක මට්ටම (%)",
+                valTemp: "උෂ්ණත්වය (°C)",
+                valCapacitance: "ධාරිතාව (µF)",
+                switchOn: "ON (සක්‍රීයයි)",
+                switchOff: "OFF (අක්‍රියයි)",
+                repairBlown: "පිච්චුණු උපාංග අලුත්වැඩියා කරන්න (Repair)",
+                warnShort: "අවවාදයයි: පරිපථය ෂෝර්ට් වී ඇත (SHORT CIRCUIT)! ප්‍රතිරෝධකයක් නොමැතිව සෘජුවම සම්බන්ධ වී ඇත.",
+                warnBlown: "බල්බය / LED පිච්චී ඇත (BLOWN)! ධාරාව ඉතා වැඩියි. 330Ω ප්‍රතිරෝධකයක් යොදන්න.",
+                warnFuse: "ආරක්ෂක විලායකය (FUSE) පිච්චී පරිපථය ආරක්ෂා විය!",
+                warnOpen: "පරිපථය විවෘතයි (Open Circuit). සියලුම අග්‍ර නිවැරදිව සම්බන්ධ කරන්න.",
+                savedToast: "ව්‍යාපෘතිය සුරැකිණි!",
+                loadedToast: "පරිපථය පුවරුවට ඇතුළත් විය!",
+                catNames: {
+                    batteries: "බැටරි සහ බල සැපයුම්",
+                    lights: "ලයිට් සහ තිර (Lights & Displays)",
+                    resistors: "ප්‍රතිරෝධක සහ සංවේදක (Sensors)",
+                    motors: "මෝටර්, බසර් සහ රිලේ",
+                    semiconductors: "IC, ඩයෝඩ, ට්‍රාන්සිස්ටර් සහ Fuse",
+                    circuits: "AI පරිපථ නිර්මාපකය සහ පුස්තකාලය",
+                    tutorials: "ආරම්භක මඟපෙන්වීම් (Tutorials)"
+                }
+            },
+            en: {
+                subtitle: "Advanced Electronic Circuit Simulator",
+                save: "Save",
+                load: "Projects",
+                clear: "Clear",
+                runSim: "Simulate",
+                stopSim: "Stop",
+                tabBatteries: "Batteries",
+                tabLights: "Lights",
+                tabResistors: "Sensors",
+                tabMotors: "Motors",
+                tabSemiconductors: "IC/Diode",
+                tabCircuits: "AI Circuits",
+                tabTutorials: "Tutorials",
+                dragHint: "Press R to Rotate",
+                view2d: "2D View",
+                view3d: "3D View",
+                rotateBtn: "Rotate 90°",
+                wireColor: "Wire:",
+                statusReady: "Ready. Add components and click pins to connect wires.",
+                statusWiring: "Click another pin to complete wire connection.",
+                statusRunning: "Live simulation running...",
+                propTitle: "Component Properties",
+                noSelection: "Select a component on the board to customize values.",
+                ohmsTitle: "Ohm's Law (V = I × R)",
+                lblVoltage: "Voltage (V)",
+                lblCurrent: "Current (I)",
+                lblResistance: "Resistance (R)",
+                lblPower: "Power (P)",
+                ohmDefault: "Connect a closed circuit and press 'Simulate'.",
+                modalSaveTitle: "Save Project",
+                modalSaveDesc: "Enter a name for your circuit design.",
+                btnCancel: "Cancel",
+                btnConfirmSave: "Save",
+                modalLoadTitle: "Saved Projects",
+                noSavedProjects: "No saved projects yet.",
+                searchPlaceholder: "Type: Car Headlight, Solar, Alarm, Short...",
+                aiGenBtn: "AI Generate Circuit",
+                loadCircuitBtn: "Load Circuit",
+                valResistance: "Resistance (Ω)",
+                valVoltage: "Voltage (V)",
+                valLight: "Light Intensity (%)",
+                valTemp: "Temperature (°C)",
+                valCapacitance: "Capacitance (µF)",
+                switchOn: "ON (Closed)",
+                switchOff: "OFF (Open)",
+                repairBlown: "Repair Blown Components",
+                warnShort: "DANGER: SHORT CIRCUIT DETECTED! Direct connection without load resistance.",
+                warnBlown: "COMPONENT BLOWN! Excess current burned out the Bulb/LED. Add a 330Ω resistor!",
+                warnFuse: "FUSE BLOWN! Circuit protected from overcurrent.",
+                warnOpen: "Open Circuit detected. Complete the closed loop.",
+                savedToast: "Project saved successfully!",
+                loadedToast: "Circuit loaded onto workbench!",
+                catNames: {
+                    batteries: "Batteries & Power Sources",
+                    lights: "Lights & Displays",
+                    resistors: "Resistors & Sensors",
+                    motors: "Motors, Sound & Relays",
+                    semiconductors: "ICs, Semiconductors & Protection",
+                    circuits: "AI Circuit Generator & Library",
+                    tutorials: "Beginner Tutorials & Guides"
+                }
+            },
+            ta: {
+                subtitle: "மேம்பட்ட மின்னணு சுற்று சிமுலேட்டர்",
+                save: "சேமி",
+                load: "திட்டங்கள்",
+                clear: "அழி",
+                runSim: "இயக்கு",
+                stopSim: "நிறுத்து",
+                tabBatteries: "பேட்டரிகள்",
+                tabLights: "விளக்குகள்",
+                tabResistors: "உணரிகள்",
+                tabMotors: "மோட்டார்",
+                tabSemiconductors: "IC/டையோடு",
+                tabCircuits: "AI சுற்றுகள்",
+                tabTutorials: "பயிற்சிகள்",
+                dragHint: "சுழற்ற R அழுத்தவும்",
+                view2d: "2D பார்வை",
+                view3d: "3D பார்வை",
+                rotateBtn: "Rotate 90°",
+                wireColor: "கம்பி:",
+                statusReady: "தயார். கூறுகளைச் சேர்த்து முனைகளை இணைக்கவும்.",
+                statusWiring: "இணைப்பை முடிக்க மற்றொரு முனையை கிளிக் செய்யவும்.",
+                statusRunning: "மின்சுற்று இயங்குகிறது...",
+                propTitle: "கூறு பண்புகள்",
+                noSelection: "மதிப்புகளை மாற்ற பலகையில் ஒரு கூறுகளைத் தேர்ந்தெடுக்கவும்.",
+                ohmsTitle: "ஓம் விதி (V = I × R)",
+                lblVoltage: "மின்னழுத்தம் (V)",
+                lblCurrent: "மின்னோட்டம் (I)",
+                lblResistance: "மின்தடை (R)",
+                lblPower: "திறன் (P)",
+                ohmDefault: "மின்சுற்றை இணைத்து 'இயக்கு' அழுத்தவும்.",
+                modalSaveTitle: "திட்டத்தைச் சேமிக்கவும்",
+                modalSaveDesc: "உங்கள் சுற்றுக்கு ஒரு பெயரை உள்ளிடவும்.",
+                btnCancel: "ரத்து செய்",
+                btnConfirmSave: "சேமி",
+                modalLoadTitle: "சேமிக்கப்பட்ட திட்டங்கள்",
+                noSavedProjects: "திட்டங்கள் இல்லை.",
+                searchPlaceholder: "தேடுக: Car Headlight, Solar, Alarm...",
+                aiGenBtn: "AI சுற்றை உருவாக்கு",
+                loadCircuitBtn: "ஏற்றுக",
+                valResistance: "மின்தடை (Ω)",
+                valVoltage: "மின்னழுத்தம் (V)",
+                valLight: "ஒளி அளவு (%)",
+                valTemp: "வெப்பநிலை (°C)",
+                valCapacitance: "மின்தேக்குத்திறன் (µF)",
+                switchOn: "இயக்கத்தில் (ON)",
+                switchOff: "அணைக்கப்பட்டுள்ளது (OFF)",
+                repairBlown: "பழுதான பாகங்களை சரிசெய் (Repair)",
+                warnShort: "அபாயம்: குறுக்கு சுற்று (SHORT CIRCUIT)! மின்தடை இல்லாமல் இணைக்கப்பட்டுள்ளது.",
+                warnBlown: "விளக்கு / LED எரிந்துவிட்டது (BLOWN)! மின்தடையை இணைக்கவும்.",
+                warnFuse: "உருகி (FUSE) எரிந்து சுற்று பாதுகாக்கப்பட்டது!",
+                warnOpen: "திறந்த மின்சுற்று.",
+                savedToast: "சேமிக்கப்பட்டது!",
+                loadedToast: "சுற்று ஏற்றப்பட்டது!",
+                catNames: {
+                    batteries: "பேட்டரிகள் மற்றும் மின்சாரம்",
+                    lights: "விளக்குகள் மற்றும் திரைகள்",
+                    resistors: "மின்தடைகள் மற்றும் உணரிகள்",
+                    motors: "மோட்டார், ஒலி மற்றும் ரிலே",
+                    semiconductors: "IC, டையோடு மற்றும் பாதுகாப்பு",
+                    circuits: "AI சுற்று உருவாக்கி",
+                    tutorials: "தொடக்க பயிற்சிகள்"
+                }
+            }
+        };
+
+        // =========================================================================
+        // 2. COMPLETE ELECTRONIC COMPONENT CATALOG (WITH REALISTIC SVGs)
+        // =========================================================================
+        const COMPONENT_CATALOG = [
+            // --- BATTERIES & POWER ---
+            {
+                type: 'bat_9v', category: 'batteries',
+                name: { si: '9V බැටරිය', en: '9V Battery', ta: '9V பேட்டரி' },
+                defaultProps: { voltage: 9 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'pos', x: 96, y: 24, label: '+' },
+                    { id: 'neg', x: 96, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'bat_aa', category: 'batteries',
+                name: { si: '1.5V AA බැටරිය', en: '1.5V AA Battery', ta: '1.5V AA பேட்டரி' },
+                defaultProps: { voltage: 1.5 },
+                width: 96, height: 48,
+                pins: [
+                    { id: 'neg', x: 0, y: 24, label: '-' },
+                    { id: 'pos', x: 96, y: 24, label: '+' }
+                ]
+            },
+            {
+                type: 'solar_panel', category: 'batteries',
+                name: { si: 'සූර්ය පැනලය (Solar)', en: 'Solar Panel (6V)', ta: 'சூரிய தகடு' },
+                defaultProps: { voltage: 6, light: 80 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'pos', x: 96, y: 24, label: '+' },
+                    { id: 'neg', x: 96, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'bat_dc', category: 'batteries',
+                name: { si: 'DC බල සැපයුම (0-24V)', en: 'Variable DC (0-24V)', ta: 'DC மின்சாரம்' },
+                defaultProps: { voltage: 12 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'pos', x: 96, y: 24, label: '+' },
+                    { id: 'neg', x: 96, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'ac_source', category: 'batteries',
+                name: { si: 'AC ප්‍රත්‍යාවර්ත ධාරාව', en: 'AC Power Supply', ta: 'AC மின்னோட்டம்' },
+                defaultProps: { voltage: 12, freq: 50 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'pos', x: 96, y: 24, label: 'L~' },
+                    { id: 'neg', x: 96, y: 48, label: 'N~' }
+                ]
+            },
+
+            // --- LIGHTS & DISPLAYS ---
+            {
+                type: 'led_red', category: 'lights',
+                name: { si: 'රතු LED බල්බය', en: 'Red LED', ta: 'சிவப்பு LED' },
+                defaultProps: { color: '#ef4444', maxMa: 35 },
+                width: 72, height: 48,
+                pins: [
+                    { id: 'anode', x: 0, y: 24, label: '+' },
+                    { id: 'cathode', x: 72, y: 24, label: '-' }
+                ]
+            },
+            {
+                type: 'led_green', category: 'lights',
+                name: { si: 'කොළ LED බල්බය', en: 'Green LED', ta: 'பச்சை LED' },
+                defaultProps: { color: '#22c55e', maxMa: 35 },
+                width: 72, height: 48,
+                pins: [
+                    { id: 'anode', x: 0, y: 24, label: '+' },
+                    { id: 'cathode', x: 72, y: 24, label: '-' }
+                ]
+            },
+            {
+                type: 'led_blue', category: 'lights',
+                name: { si: 'නිල් LED බල්බය', en: 'Blue LED', ta: 'நீல LED' },
+                defaultProps: { color: '#3b82f6', maxMa: 35 },
+                width: 72, height: 48,
+                pins: [
+                    { id: 'anode', x: 0, y: 24, label: '+' },
+                    { id: 'cathode', x: 72, y: 24, label: '-' }
+                ]
+            },
+            {
+                type: 'rgb_led', category: 'lights',
+                name: { si: 'RGB වර්ණ LED', en: 'RGB LED', ta: 'RGB LED' },
+                defaultProps: { maxMa: 45 },
+                width: 84, height: 72,
+                pins: [
+                    { id: 'r', x: 0, y: 18, label: 'R' },
+                    { id: 'g', x: 0, y: 36, label: 'G' },
+                    { id: 'b', x: 0, y: 54, label: 'B' },
+                    { id: 'com', x: 84, y: 36, label: 'COM' }
+                ]
+            },
+            {
+                type: 'bulb', category: 'lights',
+                name: { si: 'සූත්‍රිකා බල්බය', en: 'Incandescent Bulb', ta: 'மின்விளக்கு' },
+                defaultProps: { resistance: 45, maxMa: 300 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'p1', x: 0, y: 48, label: '1' },
+                    { id: 'p2', x: 72, y: 48, label: '2' }
+                ]
+            },
+            {
+                type: 'seven_seg', category: 'lights',
+                name: { si: '7-Segment තිරය', en: '7-Segment Display', ta: '7-Segment திரை' },
+                defaultProps: { digit: '8', resistance: 220 },
+                width: 84, height: 96,
+                pins: [
+                    { id: 'vcc', x: 0, y: 24, label: 'VCC' },
+                    { id: 'gnd', x: 0, y: 72, label: 'GND' }
+                ]
+            },
+
+            // --- RESISTORS & SENSORS ---
+            {
+                type: 'resistor', category: 'resistors',
+                name: { si: 'ප්‍රතිරෝධකය (Resistor)', en: 'Resistor', ta: 'மின்தடை' },
+                defaultProps: { resistance: 330 },
+                width: 96, height: 48,
+                pins: [
+                    { id: 'p1', x: 0, y: 24, label: '1' },
+                    { id: 'p2', x: 96, y: 24, label: '2' }
+                ]
+            },
+            {
+                type: 'potentiometer', category: 'resistors',
+                name: { si: 'විචල්‍ය ප්‍රතිරෝධකය', en: 'Potentiometer', ta: 'மாறும் மின்தடை' },
+                defaultProps: { resistance: 1000 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'p1', x: 0, y: 48, label: '1' },
+                    { id: 'p2', x: 72, y: 48, label: '2' }
+                ]
+            },
+            {
+                type: 'ldr', category: 'resistors',
+                name: { si: 'LDR ආලෝක සංවේදකය', en: 'LDR Light Sensor', ta: 'LDR ஒளி உணரி' },
+                defaultProps: { light: 50, resistance: 2500 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'p1', x: 0, y: 48, label: '1' },
+                    { id: 'p2', x: 72, y: 48, label: '2' }
+                ]
+            },
+            {
+                type: 'thermistor', category: 'resistors',
+                name: { si: 'තාප සංවේදකය (Thermistor)', en: 'Thermistor (NTC)', ta: 'வெப்ப உணரி' },
+                defaultProps: { temp: 25, resistance: 5000 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'p1', x: 0, y: 48, label: '1' },
+                    { id: 'p2', x: 72, y: 48, label: '2' }
+                ]
+            },
+            {
+                type: 'ultrasonic', category: 'resistors',
+                name: { si: 'Ultrasonic දුර සංවේදකය', en: 'Ultrasonic HC-SR04', ta: 'அல்ட்ராசோனிக் உணரி' },
+                defaultProps: { distance: 45, resistance: 500 },
+                width: 96, height: 60,
+                pins: [
+                    { id: 'vcc', x: 0, y: 20, label: 'VCC' },
+                    { id: 'gnd', x: 0, y: 40, label: 'GND' }
+                ]
+            },
+            {
+                type: 'ir_sensor', category: 'resistors',
+                name: { si: 'IR අධෝරක්ත සංවේදකය', en: 'IR Obstacle Sensor', ta: 'IR உணரி' },
+                defaultProps: { resistance: 400 },
+                width: 84, height: 48,
+                pins: [
+                    { id: 'vcc', x: 0, y: 16, label: 'VCC' },
+                    { id: 'gnd', x: 0, y: 32, label: 'GND' }
+                ]
+            },
+            {
+                type: 'mic', category: 'resistors',
+                name: { si: 'මයික්‍රොෆෝනය (Mic)', en: 'Condenser Mic', ta: 'மைக்ரோஃபோன்' },
+                defaultProps: { resistance: 1200 },
+                width: 60, height: 60,
+                pins: [
+                    { id: 'p1', x: 0, y: 30, label: '+' },
+                    { id: 'p2', x: 60, y: 30, label: '-' }
+                ]
+            },
+
+            // --- MOTORS, SOUND & RELAYS ---
+            {
+                type: 'motor', category: 'motors',
+                name: { si: 'DC මෝටරය', en: 'DC Motor', ta: 'DC மோட்டார்' },
+                defaultProps: { resistance: 25 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'p1', x: 0, y: 24, label: '+' },
+                    { id: 'p2', x: 0, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'servo', category: 'motors',
+                name: { si: 'සර්වෝ මෝටරය (Servo)', en: 'Servo Motor SG90', ta: 'சர்வோ மோட்டார்' },
+                defaultProps: { angle: 90, resistance: 60 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'vcc', x: 0, y: 24, label: 'VCC' },
+                    { id: 'gnd', x: 0, y: 48, label: 'GND' }
+                ]
+            },
+            {
+                type: 'stepper', category: 'motors',
+                name: { si: 'ස්ටෙපර් මෝටරය (Stepper)', en: 'Stepper Motor', ta: 'ஸ்டெப்பர் மோட்டார்' },
+                defaultProps: { resistance: 35 },
+                width: 84, height: 84,
+                pins: [
+                    { id: 'a1', x: 0, y: 28, label: 'A+' },
+                    { id: 'a2', x: 0, y: 56, label: 'A-' }
+                ]
+            },
+            {
+                type: 'buzzer', category: 'motors',
+                name: { si: 'බසරය (Piezo Buzzer)', en: 'Piezo Buzzer', ta: 'பஸர்' },
+                defaultProps: { frequency: 2200, resistance: 45 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'pos', x: 0, y: 48, label: '+' },
+                    { id: 'neg', x: 72, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'speaker', category: 'motors',
+                name: { si: 'ස්පීකරය (8Ω Speaker)', en: '8Ω Speaker', ta: 'ஒலிபெருக்கி' },
+                defaultProps: { resistance: 8 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'pos', x: 0, y: 24, label: '+' },
+                    { id: 'neg', x: 0, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'relay', category: 'motors',
+                name: { si: 'රිලේ ස්විචය (5V Relay)', en: '5V Relay Module', ta: 'ரிலே' },
+                defaultProps: { resistance: 100 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'coil1', x: 0, y: 24, label: 'C1' },
+                    { id: 'coil2', x: 0, y: 48, label: 'C2' },
+                    { id: 'com', x: 96, y: 24, label: 'COM' },
+                    { id: 'no', x: 96, y: 48, label: 'NO' }
+                ]
+            },
+            {
+                type: 'solenoid', category: 'motors',
+                name: { si: 'සොලෙනොයිඩ් කපාටය', en: 'Solenoid Lock', ta: 'சொலினாய்டு' },
+                defaultProps: { resistance: 40 },
+                width: 96, height: 60,
+                pins: [
+                    { id: 'p1', x: 0, y: 30, label: '1' },
+                    { id: 'p2', x: 96, y: 30, label: '2' }
+                ]
+            },
+
+            // --- SEMICONDUCTORS, ICs, SWITCHES & PROTECTION ---
+            {
+                type: 'fuse', category: 'semiconductors',
+                name: { si: 'ආරක්ෂක විලායකය (Fuse)', en: 'Glass Fuse (500mA)', ta: 'உருகி (Fuse)' },
+                defaultProps: { maxMa: 500, resistance: 1 },
+                width: 84, height: 48,
+                pins: [
+                    { id: 'p1', x: 0, y: 24, label: '1' },
+                    { id: 'p2', x: 84, y: 24, label: '2' }
+                ]
+            },
+            {
+                type: 'arduino', category: 'semiconductors',
+                name: { si: 'Arduino UNO පුවරුව', en: 'Arduino UNO R3', ta: 'Arduino UNO' },
+                defaultProps: { resistance: 250 },
+                width: 120, height: 96,
+                pins: [
+                    { id: '5v', x: 120, y: 24, label: '5V' },
+                    { id: 'gnd', x: 120, y: 48, label: 'GND' },
+                    { id: 'd13', x: 120, y: 72, label: 'D13' }
+                ]
+            },
+            {
+                type: 'capacitor', category: 'semiconductors',
+                name: { si: 'ධාරිත්‍රකය (Capacitor)', en: 'Capacitor (100µF)', ta: 'மின்தேக்கி' },
+                defaultProps: { capacitance: 100, resistance: 500 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'pos', x: 0, y: 48, label: '+' },
+                    { id: 'neg', x: 72, y: 48, label: '-' }
+                ]
+            },
+            {
+                type: 'diode', category: 'semiconductors',
+                name: { si: 'ඩයෝඩය (1N4007)', en: 'Diode 1N4007', ta: 'டையோடு' },
+                defaultProps: { resistance: 10 },
+                width: 96, height: 48,
+                pins: [
+                    { id: 'anode', x: 0, y: 24, label: 'A' },
+                    { id: 'cathode', x: 96, y: 24, label: 'K' }
+                ]
+            },
+            {
+                type: 'zener', category: 'semiconductors',
+                name: { si: 'සෙනර් ඩයෝඩය (5.1V)', en: 'Zener Diode 5.1V', ta: 'செனர் டையோடு' },
+                defaultProps: { resistance: 15 },
+                width: 96, height: 48,
+                pins: [
+                    { id: 'anode', x: 0, y: 24, label: 'A' },
+                    { id: 'cathode', x: 96, y: 24, label: 'K' }
+                ]
+            },
+            {
+                type: 'transistor', category: 'semiconductors',
+                name: { si: 'NPN ට්‍රාන්සිස්ටරය (BC547)', en: 'NPN Transistor', ta: 'டிரான்சிஸ்டர்' },
+                defaultProps: { resistance: 50 },
+                width: 72, height: 72,
+                pins: [
+                    { id: 'c', x: 0, y: 48, label: 'C' },
+                    { id: 'b', x: 36, y: 72, label: 'B' },
+                    { id: 'e', x: 72, y: 48, label: 'E' }
+                ]
+            },
+            {
+                type: 'ic_555', category: 'semiconductors',
+                name: { si: 'NE555 ටයිමර් IC', en: 'NE555 Timer IC', ta: '555 டைமர் IC' },
+                defaultProps: { resistance: 150 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'gnd', x: 0, y: 24, label: 'GND' },
+                    { id: 'out', x: 0, y: 48, label: 'OUT' },
+                    { id: 'vcc', x: 96, y: 24, label: 'VCC' },
+                    { id: 'trg', x: 96, y: 48, label: 'TRG' }
+                ]
+            },
+            {
+                type: 'opamp', category: 'semiconductors',
+                name: { si: 'ඔප්-ඇම්ප් (LM741 IC)', en: 'Op-Amp LM741', ta: 'Op-Amp IC' },
+                defaultProps: { resistance: 200 },
+                width: 96, height: 72,
+                pins: [
+                    { id: 'in_inv', x: 0, y: 24, label: '-' },
+                    { id: 'in_non', x: 0, y: 48, label: '+' },
+                    { id: 'out', x: 96, y: 36, label: 'OUT' }
+                ]
+            },
+            {
+                type: 'switch', category: 'semiconductors',
+                name: { si: 'ටොගල් ස්විචය', en: 'Toggle Switch', ta: 'சுவிட்ச்' },
+                defaultProps: { closed: true },
+                width: 72, height: 48,
+                pins: [
+                    { id: 'p1', x: 0, y: 24, label: '1' },
+                    { id: 'p2', x: 72, y: 24, label: '2' }
+                ]
+            },
+            {
+                type: 'push_button', category: 'semiconductors',
+                name: { si: 'පුෂ් බට්න් ස්විචය', en: 'Push Button', ta: 'புஷ் பட்டன்' },
+                defaultProps: { pressed: true },
+                width: 72, height: 48,
+                pins: [
+                    { id: 'p1', x: 0, y: 24, label: '1' },
+                    { id: 'p2', x: 72, y: 24, label: '2' }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 3. PRE-BUILT CIRCUITS & AI GENERATOR TEMPLATES
+        // =========================================================================
+        const CIRCUIT_TEMPLATES = [
+            {
+                id: 'car_headlight',
+                keywords: ['car', 'headlight', 'vehicle', 'lamp', 'කාර්', 'ලාම්පු'],
+                title: { si: 'කාර් ප්‍රධාන ලාම්පු පරිපථය (Car Headlight)', en: 'Car Headlight Circuit (12V)', ta: 'கார் முகப்பு விளக்கு சுற்று' },
+                desc: { si: '12V බැටරියක්, Fuse එකක්, ස්විචයක් සහ සමාන්තර ලාම්පු දෙකක් සහිත වාහන පරිපථය.', en: '12V automotive headlight circuit with protective fuse, switch & dual lamps.', ta: '12V கார் முகப்பு விளக்கு சுற்று.' },
+                components: [
+                    { uid: 'c1', type: 'bat_dc', x: 96, y: 216, rotation: 0, props: { voltage: 12 } },
+                    { uid: 'c2', type: 'fuse', x: 264, y: 144, rotation: 0, props: { maxMa: 500, resistance: 1 } },
+                    { uid: 'c3', type: 'switch', x: 408, y: 144, rotation: 0, props: { closed: true } },
+                    { uid: 'c4', type: 'bulb', x: 576, y: 144, rotation: 0, props: { resistance: 60, maxMa: 300 } },
+                    { uid: 'c5', type: 'bulb', x: 576, y: 288, rotation: 0, props: { resistance: 60, maxMa: 300 } }
+                ],
+                wires: [
+                    { from: { uid: 'c1', pin: 'pos' }, to: { uid: 'c2', pin: 'p1' }, color: '#ef4444' },
+                    { from: { uid: 'c2', pin: 'p2' }, to: { uid: 'c3', pin: 'p1' }, color: '#ef4444' },
+                    { from: { uid: 'c3', pin: 'p2' }, to: { uid: 'c4', pin: 'p1' }, color: '#eab308' },
+                    { from: { uid: 'c3', pin: 'p2' }, to: { uid: 'c5', pin: 'p1' }, color: '#eab308' },
+                    { from: { uid: 'c4', pin: 'p2' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' },
+                    { from: { uid: 'c5', pin: 'p2' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' }
+                ]
+            },
+            {
+                id: 'solar_street_light',
+                keywords: ['solar', 'street', 'ldr', 'auto', 'සූර්ය', 'වීදි'],
+                title: { si: 'සූර්ය වීදි ලාම්පු පරිපථය (Solar + LDR)', en: 'Solar Street Light with LDR', ta: 'சூரிய தெரு விளக்கு சுற்று' },
+                desc: { si: 'සූර්ය පැනලය සහ LDR ආලෝක සංවේදකය භාවිතයෙන් ක්‍රියාත්මක වන ලාම්පුව.', en: 'Solar panel powered automatic light controlled by LDR sensor.', ta: 'LDR உணரி கொண்ட சூரிய தெரு விளக்கு.' },
+                components: [
+                    { uid: 'c1', type: 'solar_panel', x: 120, y: 216, rotation: 0, props: { voltage: 6, light: 80 } },
+                    { uid: 'c2', type: 'ldr', x: 336, y: 144, rotation: 0, props: { light: 25, resistance: 220 } },
+                    { uid: 'c3', type: 'led_blue', x: 552, y: 216, rotation: 0, props: { color: '#3b82f6', maxMa: 35 } }
+                ],
+                wires: [
+                    { from: { uid: 'c1', pin: 'pos' }, to: { uid: 'c2', pin: 'p1' }, color: '#ef4444' },
+                    { from: { uid: 'c2', pin: 'p2' }, to: { uid: 'c3', pin: 'anode' }, color: '#22c55e' },
+                    { from: { uid: 'c3', pin: 'cathode' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' }
+                ]
+            },
+            {
+                id: 'burglar_alarm',
+                keywords: ['alarm', 'buzzer', 'security', 'burglar', 'එලාම්', 'බසර්'],
+                title: { si: 'ආරක්ෂක එලාම් පරිපථය (Burglar Alarm)', en: 'Burglar Alarm Buzzer System', ta: 'பாதுகாப்பு அலாரம் சுற்று' },
+                desc: { si: 'පුෂ් බට්න් ස්විචය එබූ විට Piezo Buzzer සහ රතු LED දැල්වෙන ආරක්ෂක පරිපථය.', en: 'Security alarm triggering Piezo Buzzer and warning LED.', ta: 'பஸர் மற்றும் LED கொண்ட பாதுகாப்பு அலாரம்.' },
+                components: [
+                    { uid: 'c1', type: 'bat_9v', x: 120, y: 216, rotation: 0, props: { voltage: 9 } },
+                    { uid: 'c2', type: 'push_button', x: 312, y: 144, rotation: 0, props: { pressed: true } },
+                    { uid: 'c3', type: 'resistor', x: 456, y: 144, rotation: 0, props: { resistance: 220 } },
+                    { uid: 'c4', type: 'buzzer', x: 624, y: 144, rotation: 0, props: { frequency: 2200, resistance: 45 } },
+                    { uid: 'c5', type: 'led_red', x: 624, y: 288, rotation: 0, props: { color: '#ef4444', maxMa: 35 } }
+                ],
+                wires: [
+                    { from: { uid: 'c1', pin: 'pos' }, to: { uid: 'c2', pin: 'p1' }, color: '#ef4444' },
+                    { from: { uid: 'c2', pin: 'p2' }, to: { uid: 'c3', pin: 'p1' }, color: '#eab308' },
+                    { from: { uid: 'c3', pin: 'p2' }, to: { uid: 'c4', pin: 'pos' }, color: '#eab308' },
+                    { from: { uid: 'c3', pin: 'p2' }, to: { uid: 'c5', pin: 'anode' }, color: '#ef4444' },
+                    { from: { uid: 'c4', pin: 'neg' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' },
+                    { from: { uid: 'c5', pin: 'cathode' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' }
+                ]
+            },
+            {
+                id: 'motor_controller',
+                keywords: ['motor', 'speed', 'fan', 'dc', 'මෝටර්', 'වේග'],
+                title: { si: 'DC මෝටර් වේග පාලකය (Motor Speed)', en: 'DC Motor Speed Controller', ta: 'DC மோட்டார் வேகக் கட்டுப்பாடு' },
+                desc: { si: 'Potentiometer භාවිතයෙන් DC මෝටරයේ කරකැවෙන වේගය අඩු වැඩි කරන පරිපථය.', en: 'Control DC motor RPM smoothly using a potentiometer.', ta: 'மாறும் மின்தடை மூலம் மோட்டார் வேகக் கட்டுப்பாடு.' },
+                components: [
+                    { uid: 'c1', type: 'bat_dc', x: 120, y: 216, rotation: 0, props: { voltage: 12 } },
+                    { uid: 'c2', type: 'potentiometer', x: 336, y: 144, rotation: 0, props: { resistance: 120 } },
+                    { uid: 'c3', type: 'motor', x: 576, y: 216, rotation: 0, props: { resistance: 25 } }
+                ],
+                wires: [
+                    { from: { uid: 'c1', pin: 'pos' }, to: { uid: 'c2', pin: 'p1' }, color: '#ef4444' },
+                    { from: { uid: 'c2', pin: 'p2' }, to: { uid: 'c3', pin: 'p1' }, color: '#eab308' },
+                    { from: { uid: 'c3', pin: 'p2' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' }
+                ]
+            },
+            {
+                id: 'arduino_blink',
+                keywords: ['arduino', 'uno', 'blink', 'microcontroller', 'ආඩිනෝ'],
+                title: { si: 'Arduino UNO LED Blink පරිපථය', en: 'Arduino UNO LED Blink Circuit', ta: 'Arduino UNO LED சுற்று' },
+                desc: { si: 'Arduino UNO පුවරුවේ 5V සහ GND අග්‍ර හරහා LED බල්බයක් ආරක්ෂිතව දැල්වීම.', en: 'Basic Arduino UNO 5V output driving a protected green LED.', ta: 'Arduino UNO 5V மூலம் LED ஒளிரும் சுற்று.' },
+                components: [
+                    { uid: 'c1', type: 'arduino', x: 120, y: 192, rotation: 0, props: { resistance: 250 } },
+                    { uid: 'c2', type: 'resistor', x: 360, y: 168, rotation: 0, props: { resistance: 220 } },
+                    { uid: 'c3', type: 'led_green', x: 552, y: 168, rotation: 0, props: { color: '#22c55e', maxMa: 35 } }
+                ],
+                wires: [
+                    { from: { uid: 'c1', pin: '5v' }, to: { uid: 'c2', pin: 'p1' }, color: '#ef4444' },
+                    { from: { uid: 'c2', pin: 'p2' }, to: { uid: 'c3', pin: 'anode' }, color: '#22c55e' },
+                    { from: { uid: 'c3', pin: 'cathode' }, to: { uid: 'c1', pin: 'gnd' }, color: '#3b82f6' }
+                ]
+            },
+            {
+                id: 'short_circuit_demo',
+                keywords: ['short', 'burn', 'blown', 'fault', 'overload', 'ෂෝර්ට්', 'පිච්චෙන'],
+                title: { si: 'ෂෝර්ට් වීම සහ බල්බ් පිච්චීම (Short Demo)', en: 'Overcurrent & Bulb Blown Demo', ta: 'அதிக மின்னோட்டம் & பல்ப் எரியும் சோதனை' },
+                desc: { si: 'ප්‍රතිරෝධකයක් නොමැතිව 9V බැටරියකට LED සම්බන්ධ කළ විට පිච්චී යන ආකාරය.', en: 'Demonstrates what happens when an LED receives 9V without a resistor.', ta: 'மின்தடை இல்லாமல் 9V இணைக்கும் போது LED எரிவதை காட்டுகிறது.' },
+                components: [
+                    { uid: 'c1', type: 'bat_9v', x: 144, y: 216, rotation: 0, props: { voltage: 9 } },
+                    { uid: 'c2', type: 'led_red', x: 456, y: 216, rotation: 0, props: { color: '#ef4444', maxMa: 35 } }
+                ],
+                wires: [
+                    { from: { uid: 'c1', pin: 'pos' }, to: { uid: 'c2', pin: 'anode' }, color: '#ef4444' },
+                    { from: { uid: 'c2', pin: 'cathode' }, to: { uid: 'c1', pin: 'neg' }, color: '#3b82f6' }
+                ]
+            }
+        ];
+
+        // =========================================================================
+        // 4. BEGINNER TUTORIALS (MULTILINGUAL STEP-BY-STEP)
+        // =========================================================================
+        const BEGINNER_TUTORIALS = [
+            {
+                id: 'tut_basic',
+                title: { si: '1. මූලික විදුලි පරිපථයක් සෑදීම', en: '1. Building Your First Basic Circuit', ta: '1. அடிப்படை மின்சுற்று உருவாக்குதல்' },
+                summary: { si: 'බැටරියක්, ස්විචයක් සහ බල්බයක් නිවැරදිව සම්බන්ධ කරන ආකාරය.', en: 'How to connect a battery, switch, and bulb in a closed loop.', ta: 'பேட்டரி, சுவிட்ச் மற்றும் விளக்கை இணைக்கும் முறை.' },
+                steps: [
+                    { si: 'වම්පස ඇති "බැටරි" ටැබයෙන් 9V බැටරියක් පුවරුවට එක් කරන්න.', en: 'Add a 9V battery from the Batteries tab onto the dotted grid.' },
+                    { si: '"ලයිට්" ටැබයෙන් සූත්‍රිකා බල්බයක් (Incandescent Bulb) එක් කරන්න.', en: 'Add an Incandescent Bulb from the Lights tab.' },
+                    { si: 'බැටරියේ (+) අග්‍රය බල්බයේ එක් අග්‍රයකටත්, බල්බයේ අනෙක් අග්‍රය බැටරියේ (-) අග්‍රයටත් වයර් වලින් සම්බන්ධ කරන්න.', en: 'Click pins to connect Battery (+) to Bulb, and Bulb back to Battery (-).' },
+                    { si: 'ඉහළ ඇති කොළ පැහැති "ක්‍රියාත්මක" බොත්තම ඔබා බල්බය දැල්වෙන අයුරු බලන්න.', en: 'Click the green "Simulate" button at the top to power on the circuit.' }
+                ],
+                circuit: CIRCUIT_TEMPLATES[0]
+            },
+            {
+                id: 'tut_ohms',
+                title: { si: '2. ඕම් නියමය (Ohm\'s Law: V = I × R)', en: '2. Understanding Ohm\'s Law', ta: '2. ஓம் விதியைப் புரிந்துகொள்ளுதல்' },
+                summary: { si: 'ප්‍රතිරෝධය (R) වෙනස් කරන විට ධාරාව (I) වෙනස් වන ආකාරය ප්‍රායෝගිකව ඉගෙන ගන්න.', en: 'Observe how changing resistance controls current flow.', ta: 'மின்தடையை மாற்றும்போது மின்னோட்டம் மாறுவதை அறியவும்.' },
+                steps: [
+                    { si: 'ඕම් නියමයට අනුව ධාරාව I = V / R වේ. එනම් ප්‍රතිරෝධය වැඩි වන විට ධාරාව අඩු වේ.', en: 'According to Ohm\'s Law, Current I = V / R. Higher resistance reduces current.' },
+                    { si: 'පුවරුවේ ඇති Potentiometer හෝ Resistor මත ක්ලික් කර දකුණු පසින් එහි අගය (Ω) වෙනස් කරන්න.', en: 'Click a Resistor or Potentiometer and adjust its Ohms value in the right panel.' },
+                    { si: 'දකුණු පස පහළ ඇති ඕම් නියම පුවරුවේ mA අගය වෙනස් වන ආකාරය නිරීක්ෂණය කරන්න.', en: 'Watch the live Current (mA) and Power (mW) readings update automatically.' }
+                ],
+                circuit: CIRCUIT_TEMPLATES[3]
+            },
+            {
+                id: 'tut_short',
+                title: { si: '3. ෂෝර්ට් වීම සහ LED ආරක්ෂා කිරීම', en: '3. Preventing Short Circuits & Blown LEDs', ta: '3. குறுக்கு சுற்று மற்றும் LED பாதுகாப்பு' },
+                summary: { si: 'ප්‍රතිරෝධකයක් නොමැතිව LED සම්බන්ධ කළහොත් පිච්චී යන්නේ ඇයි?', en: 'Why LEDs burn out without resistors and how Fuses protect circuits.', ta: 'மின்தடை இல்லாமல் LED ஏன் எரிகிறது?' },
+                steps: [
+                    { si: 'LED බල්බයකට ඔරොත්තු දිය හැක්කේ 20mA - 35mA වැනි කුඩා ධාරාවක් පමණි.', en: 'Standard LEDs can only handle around 20mA to 35mA of current.' },
+                    { si: '9V බැටරියකට කෙලින්ම LED සම්බන්ධ කළහොත් අධික ධාරාවක් ගලා ගොස් LED එක පිච්චී (Blown) කළු පැහැ වේ.', en: 'Connecting a 9V battery directly causes excessive current, burning out the LED.' },
+                    { si: 'එය වැළැක්වීමට සැමවිටම 330Ω ප්‍රතිරෝධකයක් (Resistor) LED එකට ශ්‍රේණිගතව යොදන්න.', en: 'Always place a 330Ω resistor in series with an LED to limit current safely.' }
+                ],
+                circuit: CIRCUIT_TEMPLATES[5]
+            },
+            {
+                id: 'tut_solar',
+                title: { si: '4. සූර්ය බලශක්ති සහ සංවේදක පරිපථ', en: '4. Solar Power & Light Sensors (LDR)', ta: '4. சூரிய சக்தி மற்றும் ஒளி உணரிகள்' },
+                summary: { si: 'Solar Panel සහ LDR සංවේදක භාවිතයෙන් ස්වයංක්‍රීය පද්ධති සෑදීම.', en: 'Using renewable solar cells and light-dependent resistors.', ta: 'சூரிய சக்தி மற்றும் LDR உணரி பயன்பாடு.' },
+                steps: [
+                    { si: 'Solar Panel එකක් තෝරා දකුණු පසින් සූර්යාලෝක ප්‍රමාණය වෙනස් කර වෝල්ටීයතාව පරීක්ෂා කරන්න.', en: 'Select the Solar Panel and adjust its voltage output in the inspector.' },
+                    { si: 'LDR සංවේදකය මත ක්ලික් කර ආලෝක මට්ටම (Light %) අඩු වැඩි කර ලාම්පුවේ දීප්තිය පාලනය කරන්න.', en: 'Click the LDR sensor and slide Light Intensity (%) to control circuit resistance.' }
+                ],
+                circuit: CIRCUIT_TEMPLATES[1]
+            }
+        ];
+
+        // =========================================================================
+        // 5. APPLICATION STATE
+        // =========================================================================
+        let state = {
+            lang: 'si',
+            activeTab: 'batteries',
+            searchQuery: '',
+            viewMode: '2d',
+            stageRotZ: 0,
+            stageRotX: 50,
+            stageScale: 1,
+            wireColor: '#ef4444',
+            components: [],
+            wires: [],
+            selectedUid: null,
+            wiringStart: null,
+            mousePos: { x: 0, y: 0 },
+            isSimulating: false,
+            soundEnabled: true,
+            history: [],
+            historyIndex: -1,
+            simResults: {
+                active: false,
+                voltage: 0,
+                currentMa: 0,
+                resistance: 0,
+                powerMw: 0,
+                poweredUids: new Set(),
+                blownUids: new Set(),
+                shortCircuit: false,
+                overcurrent: false,
+                fuseBlown: false
+            }
+        };
+
+        let audioCtx = null;
+        let buzzerOsc = null;
+        const GRID_SIZE = 24;
+
+        // =========================================================================
+        // 6. REALISTIC SVG RENDERERS (INCLUDING BLOWN / BURNED EFFECTS)
+        // =========================================================================
+        function getResistorBands(ohms) {
+            const colors = ['#0f172a', '#78350f', '#dc2626', '#f97316', '#eab308', '#16a34a', '#2563eb', '#9333ea', '#64748b', '#f8fafc'];
+            let val = Math.max(1, Math.round(ohms));
+            let str = val.toString();
+            let d1 = parseInt(str[0]) || 0;
+            let d2 = str.length > 1 ? parseInt(str[1]) : 0;
+            let mult = Math.max(0, str.length - 2);
+            if (val < 10) { d1 = 0; d2 = val; mult = 0; }
+            return [colors[d1] || colors[1], colors[d2] || colors[0], colors[Math.min(mult, 9)] || colors[1]];
+        }
+
+        function renderSmokeAndCrackSVG(cx, cy) {
+            return `
+                <g class="pointer-events-none">
+                    <circle cx="${cx - 4}" cy="${cy - 8}" r="5" fill="#64748b" opacity="0.7" class="smoke-puff"/>
+                    <circle cx="${cx + 5}" cy="${cy - 12}" r="6" fill="#94a3b8" opacity="0.6" class="smoke-puff" style="animation-delay:0.4s"/>
+                    <path d="M${cx-6} ${cy-5} L${cx} ${cy} L${cx-3} ${cy+6} M${cx} ${cy} L${cx+6} ${cy-3}" stroke="#ef4444" stroke-width="1.8" fill="none"/>
+                </g>
+            `;
+        }
+
+        function renderComponentSVG(comp, isPowered, isBlown) {
+            const p = comp.props;
+            switch (comp.type) {
+                case 'bat_9v':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <rect x="86" y="19" width="10" height="10" rx="2" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
+                        <path d="M88 43 L96 43 L94 53 L88 53 Z" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/>
+                        <rect x="6" y="10" width="82" height="52" rx="6" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+                        <rect x="6" y="10" width="28" height="52" rx="4" fill="#d97706"/>
+                        <text x="20" y="41" fill="#0f172a" font-size="13" font-weight="bold" text-anchor="middle" transform="rotate(-90 20 41)">${p.voltage}V</text>
+                        <text x="58" y="34" fill="#f8fafc" font-size="10" font-weight="bold" text-anchor="middle">SL-POWER</text>
+                        <text x="78" y="27" fill="#ef4444" font-size="12" font-weight="bold">+</text>
+                        <text x="79" y="52" fill="#93c5fd" font-size="14" font-weight="bold">-</text>
+                    </svg>`;
+
+                case 'bat_aa':
+                    return `
+                    <svg viewBox="0 0 96 48" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="10" y2="24" stroke="#94a3b8" stroke-width="3"/>
+                        <line x1="86" y1="24" x2="96" y2="24" stroke="#94a3b8" stroke-width="3"/>
+                        <rect x="85" y="18" width="6" height="12" rx="1.5" fill="#cbd5e1"/>
+                        <rect x="10" y="10" width="76" height="28" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+                        <rect x="62" y="10" width="24" height="28" rx="3" fill="#eab308"/>
+                        <text x="40" y="28" fill="#f8fafc" font-size="10" font-weight="bold" text-anchor="middle">${p.voltage}V AA</text>
+                    </svg>`;
+
+                case 'solar_panel':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <rect x="4" y="8" width="84" height="56" rx="5" fill="#1e3a8a" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="32" y1="8" x2="32" y2="64" stroke="#60a5fa" stroke-width="1"/>
+                        <line x1="60" y1="8" x2="60" y2="64" stroke="#60a5fa" stroke-width="1"/>
+                        <line x1="4" y1="26" x2="88" y2="26" stroke="#60a5fa" stroke-width="1"/>
+                        <line x1="4" y1="46" x2="88" y2="46" stroke="#60a5fa" stroke-width="1"/>
+                        <text x="46" y="40" fill="#fef08a" font-size="10" font-weight="bold" text-anchor="middle">☀ ${p.voltage}V</text>
+                        <line x1="88" y1="24" x2="96" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="88" y1="48" x2="96" y2="48" stroke="#3b82f6" stroke-width="3"/>
+                    </svg>`;
+
+                case 'bat_dc':
+                case 'ac_source':
+                    const isAc = comp.type === 'ac_source';
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <rect x="4" y="6" width="84" height="60" rx="8" fill="#1e293b" stroke="${isAc ? '#a855f7' : '#06b6d4'}" stroke-width="2"/>
+                        <rect x="12" y="14" width="68" height="24" rx="4" fill="#020617" stroke="#334155"/>
+                        <text x="46" y="30" fill="${isAc ? '#d8b4fe' : '#22d3ee'}" font-size="12" font-family="monospace" font-weight="bold" text-anchor="middle">${p.voltage}V ${isAc ? 'AC~' : 'DC'}</text>
+                        <circle cx="28" cy="52" r="6" fill="#334155" stroke="#64748b"/>
+                        <circle cx="52" cy="52" r="6" fill="#334155" stroke="#64748b"/>
+                        <line x1="88" y1="24" x2="96" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="88" y1="48" x2="96" y2="48" stroke="#3b82f6" stroke-width="3"/>
+                    </svg>`;
+
+                case 'led_red':
+                case 'led_green':
+                case 'led_blue':
+                    const c = p.color;
+                    if (isBlown) {
+                        return `
+                        <svg viewBox="0 0 72 48" class="w-full h-full overflow-visible">
+                            <line x1="0" y1="24" x2="22" y2="24" stroke="#475569" stroke-width="3"/>
+                            <line x1="50" y1="24" x2="72" y2="24" stroke="#475569" stroke-width="2.5"/>
+                            <circle cx="36" cy="24" r="14" fill="#18181b" stroke="#ef4444" stroke-width="2"/>
+                            ${renderSmokeAndCrackSVG(36, 24)}
+                        </svg>`;
+                    }
+                    return `
+                    <svg viewBox="0 0 72 48" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="22" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="50" y1="24" x2="72" y2="24" stroke="#94a3b8" stroke-width="2.5"/>
+                        ${isPowered ? `<circle cx="36" cy="24" r="28" fill="${c}" opacity="0.5" class="led-glow-active" filter="blur(7px)"/>` : ''}
+                        <circle cx="36" cy="24" r="14" fill="${isPowered ? c : c + '55'}" stroke="${c}" stroke-width="2"/>
+                        <circle cx="32" cy="20" r="4" fill="#ffffff" opacity="${isPowered ? '0.9' : '0.35'}"/>
+                    </svg>`;
+
+                case 'rgb_led':
+                    return `
+                    <svg viewBox="0 0 84 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="18" x2="18" y2="18" stroke="#ef4444" stroke-width="2.5"/>
+                        <line x1="0" y1="36" x2="18" y2="36" stroke="#22c55e" stroke-width="2.5"/>
+                        <line x1="0" y1="54" x2="18" y2="54" stroke="#3b82f6" stroke-width="2.5"/>
+                        <line x1="66" y1="36" x2="84" y2="36" stroke="#94a3b8" stroke-width="2.5"/>
+                        ${isPowered && !isBlown ? `<circle cx="42" cy="36" r="26" fill="#e879f9" opacity="0.55" class="led-glow-active" filter="blur(7px)"/>` : ''}
+                        <circle cx="42" cy="36" r="16" fill="${isBlown ? '#18181b' : (isPowered ? '#fdf4ff' : '#334155')}" stroke="${isBlown ? '#ef4444' : '#cbd5e1'}" stroke-width="2"/>
+                        ${isBlown ? renderSmokeAndCrackSVG(42, 36) : ''}
+                    </svg>`;
+
+                case 'bulb':
+                    if (isBlown) {
+                        return `
+                        <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                            <line x1="0" y1="48" x2="24" y2="48" stroke="#64748b" stroke-width="3"/>
+                            <line x1="48" y1="48" x2="72" y2="48" stroke="#64748b" stroke-width="3"/>
+                            <rect x="26" y="42" width="20" height="14" rx="2" fill="#475569"/>
+                            <circle cx="36" cy="26" r="18" fill="#18181b" stroke="#ef4444" stroke-width="2"/>
+                            ${renderSmokeAndCrackSVG(36, 26)}
+                        </svg>`;
+                    }
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="48" x2="24" y2="48" stroke="#94a3b8" stroke-width="3"/>
+                        <line x1="48" y1="48" x2="72" y2="48" stroke="#94a3b8" stroke-width="3"/>
+                        ${isPowered ? `<circle cx="36" cy="28" r="30" fill="#fde047" opacity="0.55" filter="blur(8px)"/>` : ''}
+                        <rect x="26" y="42" width="20" height="14" rx="2" fill="#94a3b8" stroke="#475569"/>
+                        <circle cx="36" cy="26" r="18" fill="${isPowered ? '#fef08a' : 'rgba(226,232,240,0.18)'}" stroke="#cbd5e1" stroke-width="1.5"/>
+                        <path d="M31 42 L33 28 L36 32 L39 28 L41 42" fill="none" stroke="${isPowered ? '#f97316' : '#94a3b8'}" stroke-width="1.5"/>
+                    </svg>`;
+
+                case 'seven_seg':
+                    return `
+                    <svg viewBox="0 0 84 96" class="w-full h-full overflow-visible">
+                        <rect x="14" y="8" width="56" height="80" rx="6" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+                        <text x="42" y="64" fill="${isPowered ? '#ef4444' : '#334155'}" font-size="48" font-family="monospace" font-weight="bold" text-anchor="middle">${p.digit}</text>
+                        <line x1="0" y1="24" x2="14" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="0" y1="72" x2="14" y2="72" stroke="#3b82f6" stroke-width="3"/>
+                    </svg>`;
+
+                case 'resistor':
+                    const bands = getResistorBands(p.resistance);
+                    return `
+                    <svg viewBox="0 0 96 48" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="96" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="20" y="13" width="56" height="22" rx="7" fill="#e7cfa6" stroke="#92400e" stroke-width="1.5"/>
+                        <rect x="29" y="13" width="5" height="22" fill="${bands[0]}"/>
+                        <rect x="39" y="13" width="5" height="22" fill="${bands[1]}"/>
+                        <rect x="49" y="13" width="5" height="22" fill="${bands[2]}"/>
+                        <rect x="62" y="13" width="4" height="22" fill="#eab308"/>
+                        <text x="48" y="9" fill="#fbbf24" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">${p.resistance >= 1000 ? (p.resistance/1000).toFixed(1)+'kΩ' : p.resistance+'Ω'}</text>
+                    </svg>`;
+
+                case 'potentiometer':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="48" x2="20" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="52" y1="48" x2="72" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="16" y="14" width="40" height="40" rx="6" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+                        <circle cx="36" cy="34" r="13" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+                        <text x="36" y="10" fill="#93c5fd" font-size="8" font-family="monospace" text-anchor="middle">${p.resistance}Ω</text>
+                    </svg>`;
+
+                case 'ldr':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="48" x2="20" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="52" y1="48" x2="72" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <circle cx="36" cy="34" r="18" fill="#d97706" stroke="#fef3c7" stroke-width="2"/>
+                        <path d="M24 34 Q30 26 36 34 T48 34" fill="none" stroke="#fef08a" stroke-width="2"/>
+                        <text x="36" y="11" fill="#fde047" font-size="9" font-family="monospace" text-anchor="middle">☀ ${p.light}%</text>
+                    </svg>`;
+
+                case 'thermistor':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="48" x2="20" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="52" y1="48" x2="72" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <circle cx="36" cy="34" r="18" fill="#0284c7" stroke="#e0f2fe" stroke-width="2"/>
+                        <text x="36" y="11" fill="#38bdf8" font-size="9" font-family="monospace" text-anchor="middle">🌡 ${p.temp}°C</text>
+                    </svg>`;
+
+                case 'ultrasonic':
+                    return `
+                    <svg viewBox="0 0 96 60" class="w-full h-full overflow-visible">
+                        <rect x="12" y="8" width="80" height="44" rx="5" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+                        <circle cx="34" cy="30" r="13" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+                        <circle cx="70" cy="30" r="13" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
+                        <line x1="0" y1="20" x2="12" y2="20" stroke="#ef4444" stroke-width="2.5"/>
+                        <line x1="0" y1="40" x2="12" y2="40" stroke="#3b82f6" stroke-width="2.5"/>
+                    </svg>`;
+
+                case 'ir_sensor':
+                    return `
+                    <svg viewBox="0 0 84 48" class="w-full h-full overflow-visible">
+                        <rect x="12" y="8" width="64" height="32" rx="4" fill="#065f46" stroke="#34d399" stroke-width="1.5"/>
+                        <circle cx="64" cy="18" r="5" fill="#f8fafc"/>
+                        <circle cx="64" cy="30" r="5" fill="#0f172a"/>
+                        <line x1="0" y1="16" x2="12" y2="16" stroke="#ef4444" stroke-width="2.5"/>
+                        <line x1="0" y1="32" x2="12" y2="32" stroke="#3b82f6" stroke-width="2.5"/>
+                    </svg>`;
+
+                case 'mic':
+                    return `
+                    <svg viewBox="0 0 60 60" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="30" x2="14" y2="30" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="46" y1="30" x2="60" y2="30" stroke="#cbd5e1" stroke-width="3"/>
+                        <circle cx="30" cy="30" r="16" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+                        <circle cx="30" cy="30" r="9" fill="#1e293b"/>
+                    </svg>`;
+
+                case 'motor':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="18" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="0" y1="48" x2="18" y2="48" stroke="#3b82f6" stroke-width="3"/>
+                        <rect x="16" y="12" width="54" height="48" rx="8" fill="#64748b" stroke="#cbd5e1" stroke-width="2"/>
+                        <text x="43" y="39" fill="#f8fafc" font-size="9" font-weight="bold" text-anchor="middle">DC</text>
+                        <g class="${isPowered ? 'motor-spinning' : ''}" style="transform-origin: 84px 36px;">
+                            <rect x="81" y="12" width="6" height="48" rx="3" fill="#38bdf8" stroke="#0284c7"/>
+                        </g>
+                    </svg>`;
+
+                case 'servo':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <rect x="14" y="14" width="68" height="44" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                        <circle cx="64" cy="36" r="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+                        <rect x="61" y="16" width="6" height="24" rx="2" fill="#38bdf8" transform="rotate(${isPowered ? 45 : 0} 64 36)"/>
+                        <line x1="0" y1="24" x2="14" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="0" y1="48" x2="14" y2="48" stroke="#3b82f6" stroke-width="3"/>
+                    </svg>`;
+
+                case 'stepper':
+                    return `
+                    <svg viewBox="0 0 84 84" class="w-full h-full overflow-visible">
+                        <rect x="14" y="12" width="58" height="60" rx="8" fill="#334155" stroke="#94a3b8" stroke-width="2"/>
+                        <circle cx="43" cy="42" r="18" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+                        <g class="${isPowered ? 'motor-spinning' : ''}" style="transform-origin: 43px 42px;">
+                            <line x1="43" y1="26" x2="43" y2="58" stroke="#38bdf8" stroke-width="4"/>
+                            <line x1="27" y1="42" x2="59" y2="42" stroke="#38bdf8" stroke-width="4"/>
+                        </g>
+                        <line x1="0" y1="28" x2="14" y2="28" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="0" y1="56" x2="14" y2="56" stroke="#3b82f6" stroke-width="3"/>
+                    </svg>`;
+
+                case 'buzzer':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible ${isPowered ? 'buzzer-active' : ''}">
+                        <line x1="0" y1="48" x2="18" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="54" y1="48" x2="72" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <circle cx="36" cy="34" r="22" fill="#0f172a" stroke="${isPowered ? '#f59e0b' : '#475569'}" stroke-width="2.5"/>
+                        <circle cx="36" cy="34" r="7" fill="${isPowered ? '#fbbf24' : '#334155'}"/>
+                    </svg>`;
+
+                case 'speaker':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible ${isPowered ? 'buzzer-active' : ''}">
+                        <line x1="0" y1="24" x2="16" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="0" y1="48" x2="16" y2="48" stroke="#3b82f6" stroke-width="3"/>
+                        <circle cx="42" cy="36" r="26" fill="#1e293b" stroke="#64748b" stroke-width="2.5"/>
+                        <circle cx="42" cy="36" r="10" fill="${isPowered ? '#38bdf8' : '#0f172a'}"/>
+                    </svg>`;
+
+                case 'relay':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <rect x="12" y="8" width="72" height="56" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/>
+                        <text x="48" y="39" fill="#ffffff" font-size="10" font-weight="bold" text-anchor="middle">RELAY 5V</text>
+                        <line x1="0" y1="24" x2="12" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="0" y1="48" x2="12" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="84" y1="24" x2="96" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="84" y1="48" x2="96" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                    </svg>`;
+
+                case 'solenoid':
+                    return `
+                    <svg viewBox="0 0 96 60" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="30" x2="18" y2="30" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="78" y1="30" x2="96" y2="30" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="18" y="14" width="60" height="32" rx="6" fill="#78350f" stroke="#fbbf24" stroke-width="2"/>
+                        <text x="48" y="33" fill="#fef3c7" font-size="9" font-weight="bold" text-anchor="middle">SOLENOID</text>
+                    </svg>`;
+
+                case 'fuse':
+                    return `
+                    <svg viewBox="0 0 84 48" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="84" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="16" y="13" width="52" height="22" rx="4" fill="rgba(226,232,240,0.2)" stroke="#94a3b8" stroke-width="2"/>
+                        <rect x="16" y="13" width="10" height="22" fill="#cbd5e1"/>
+                        <rect x="58" y="13" width="10" height="22" fill="#cbd5e1"/>
+                        ${isBlown
+                            ? `<path d="M26 24 L37 18 M47 30 L58 24" stroke="#ef4444" stroke-width="2.5"/>`
+                            : `<line x1="26" y1="24" x2="58" y2="24" stroke="#fbbf24" stroke-width="2"/>`}
+                    </svg>`;
+
+                case 'arduino':
+                    return `
+                    <svg viewBox="0 0 120 96" class="w-full h-full overflow-visible">
+                        <rect x="4" y="6" width="104" height="84" rx="6" fill="#0f766e" stroke="#2dd4bf" stroke-width="2"/>
+                        <rect x="0" y="16" width="18" height="22" rx="2" fill="#cbd5e1"/>
+                        <rect x="28" y="42" width="54" height="18" rx="2" fill="#0f172a"/>
+                        <text x="55" y="28" fill="#ffffff" font-size="10" font-weight="bold" text-anchor="middle">ARDUINO UNO</text>
+                        <circle cx="94" cy="24" r="3" fill="${isPowered ? '#22c55e' : '#334155'}"/>
+                        <line x1="108" y1="24" x2="120" y2="24" stroke="#ef4444" stroke-width="3"/>
+                        <line x1="108" y1="48" x2="120" y2="48" stroke="#3b82f6" stroke-width="3"/>
+                        <line x1="108" y1="72" x2="120" y2="72" stroke="#eab308" stroke-width="3"/>
+                    </svg>`;
+
+                case 'capacitor':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="48" x2="22" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="50" y1="48" x2="72" y2="48" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="20" y="12" width="32" height="44" rx="5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5"/>
+                        <text x="36" y="36" fill="#f8fafc" font-size="8" font-family="monospace" text-anchor="middle">${p.capacitance}µF</text>
+                    </svg>`;
+
+                case 'diode':
+                case 'zener':
+                    return `
+                    <svg viewBox="0 0 96 48" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="96" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="24" y="14" width="48" height="20" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+                        <rect x="60" y="14" width="5" height="20" fill="#cbd5e1"/>
+                        <text x="42" y="27" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">${comp.type === 'zener' ? 'ZENER' : '1N4007'}</text>
+                    </svg>`;
+
+                case 'transistor':
+                    return `
+                    <svg viewBox="0 0 72 72" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="48" x2="24" y2="48" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="36" y1="48" x2="36" y2="72" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="48" y1="48" x2="72" y2="48" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <rect x="20" y="24" width="32" height="24" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                        <text x="36" y="39" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">BC547</text>
+                    </svg>`;
+
+                case 'ic_555':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <rect x="16" y="10" width="64" height="52" rx="4" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+                        <text x="48" y="39" fill="#e2e8f0" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">NE555</text>
+                        <line x1="0" y1="24" x2="16" y2="24" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="0" y1="48" x2="16" y2="48" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="80" y1="24" x2="96" y2="24" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="80" y1="48" x2="96" y2="48" stroke="#cbd5e1" stroke-width="2.5"/>
+                    </svg>`;
+
+                case 'opamp':
+                    return `
+                    <svg viewBox="0 0 96 72" class="w-full h-full overflow-visible">
+                        <polygon points="16,10 80,36 16,62" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+                        <text x="42" y="39" fill="#e2e8f0" font-size="10" font-weight="bold" text-anchor="middle">LM741</text>
+                        <line x1="0" y1="24" x2="16" y2="24" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="0" y1="48" x2="16" y2="48" stroke="#cbd5e1" stroke-width="2.5"/>
+                        <line x1="80" y1="36" x2="96" y2="36" stroke="#cbd5e1" stroke-width="2.5"/>
+                    </svg>`;
+
+                case 'switch':
+                case 'push_button':
+                    const active = comp.type === 'switch' ? p.closed : p.pressed;
+                    return `
+                    <svg viewBox="0 0 72 48" class="w-full h-full overflow-visible">
+                        <line x1="0" y1="24" x2="20" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="52" y1="24" x2="72" y2="24" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="16" y="12" width="40" height="24" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+                        <circle cx="36" cy="24" r="5" fill="${active ? '#22c55e' : '#ef4444'}"/>
+                    </svg>`;
+            }
+            return '';
+        }
+
+        // =========================================================================
+        // 7. LANGUAGE, THEME, PALETTE & AI CIRCUIT GENERATOR
+        // =========================================================================
+        function changeTheme(themeName) {
+            document.body.className = `theme-${themeName} h-screen flex flex-col overflow-hidden select-none`;
+        }
+
+        function setLanguage(lang) {
+            state.lang = lang;
+            ['si', 'en', 'ta'].forEach(l => {
+                const btn = document.getElementById(`lang-${l}`);
+                btn.className = l === lang
+                    ? "px-2 py-1 rounded-lg text-xs font-semibold transition bg-cyan-600 text-white"
+                    : "px-2 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white";
+            });
+            updateUIText();
+            renderPalette();
+            renderInspector();
+            runCircuitSimulation();
+        }
+
+        function updateUIText() {
+            const t = I18N[state.lang];
+            document.getElementById('ui-subtitle').textContent = t.subtitle;
+            document.getElementById('ui-save').textContent = t.save;
+            document.getElementById('ui-load').textContent = t.load;
+            document.getElementById('ui-clear').textContent = t.clear;
+            document.getElementById('ui-sim-btn').textContent = state.isSimulating ? t.stopSim : t.runSim;
+            document.getElementById('ui-tab-batteries').textContent = t.tabBatteries;
+            document.getElementById('ui-tab-lights').textContent = t.tabLights;
+            document.getElementById('ui-tab-resistors').textContent = t.tabResistors;
+            document.getElementById('ui-tab-motors').textContent = t.tabMotors;
+            document.getElementById('ui-tab-semiconductors').textContent = t.tabSemiconductors;
+            document.getElementById('ui-tab-circuits').textContent = t.tabCircuits;
+            document.getElementById('ui-tab-tutorials').textContent = t.tabTutorials;
+            document.getElementById('ui-drag-hint').textContent = t.dragHint;
+            document.getElementById('btn-view-2d').textContent = t.view2d;
+            document.getElementById('ui-3d-btn').textContent = t.view3d;
+            document.getElementById('ui-rotate-btn').textContent = t.rotateBtn;
+            document.getElementById('ui-wire-color').textContent = t.wireColor;
+            document.getElementById('ui-prop-title').querySelector('span').textContent = t.propTitle;
+            document.getElementById('ui-ohms-title').querySelector('span').textContent = t.ohmsTitle;
+            document.getElementById('ui-lbl-voltage').textContent = t.lblVoltage;
+            document.getElementById('ui-lbl-current').textContent = t.lblCurrent;
+            document.getElementById('ui-lbl-resistance').textContent = t.lblResistance;
+            document.getElementById('ui-lbl-power').textContent = t.lblPower;
+            document.getElementById('ui-modal-save-title').textContent = t.modalSaveTitle;
+            document.getElementById('ui-modal-save-desc').textContent = t.modalSaveDesc;
+            document.getElementById('ui-btn-cancel').textContent = t.btnCancel;
+            document.getElementById('ui-btn-confirm-save').textContent = t.btnConfirmSave;
+            document.getElementById('ui-modal-load-title').textContent = t.modalLoadTitle;
+            document.getElementById('ui-active-cat-title').textContent = t.catNames[state.activeTab];
+            document.getElementById('ui-status-text').textContent = state.wiringStart
+                ? t.statusWiring
+                : (state.isSimulating ? t.statusRunning : t.statusReady);
+        }
+
+        function selectTab(tab) {
+            state.activeTab = tab;
+            document.querySelectorAll('.cat-tab').forEach(btn => {
+                btn.className = "cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium text-slate-400 hover:bg-slate-800 border border-transparent transition";
+            });
+            document.getElementById(`tab-${tab}`).className = "cat-tab flex flex-col items-center justify-center p-1.5 rounded-xl text-[10px] font-medium bg-cyan-600/20 text-cyan-400 border border-cyan-500/40 transition";
+            document.getElementById('ui-active-cat-title').textContent = I18N[state.lang].catNames[tab];
+            renderPalette();
+        }
+
+        function renderPalette() {
+            const container = document.getElementById('palette-content');
+            const t = I18N[state.lang];
+
+            // --- TAB: BEGINNER TUTORIALS ---
+            if (state.activeTab === 'tutorials') {
+                container.className = "flex-1 overflow-y-auto p-2.5 flex flex-col gap-2.5";
+                container.innerHTML = BEGINNER_TUTORIALS.map(tut => `
+                    <div class="sub-card bg-slate-950/90 border border-emerald-500/40 hover:border-emerald-400 rounded-xl p-3 flex flex-col gap-2 transition">
+                        <div class="font-bold text-xs text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
+                            <span>${tut.title[state.lang]}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-relaxed">${tut.summary[state.lang]}</p>
+                        <div class="flex items-center gap-2 mt-1">
+                            <button onclick="openTutorialModal('${tut.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold transition">
+                                Step-by-Step
+                            </button>
+                            <button onclick="loadCircuitTemplate('${tut.circuit.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition flex items-center gap-1">
+                                <i data-lucide="zap" class="w-3 h-3"></i>
+                                ${t.loadCircuitBtn}
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+                lucide.createIcons();
+                return;
+            }
+
+            // --- TAB: AI CIRCUIT SEARCH & GENERATOR ---
+            if (state.activeTab === 'circuits') {
+                container.className = "flex-1 overflow-y-auto p-2.5 flex flex-col gap-2.5";
+                const q = state.searchQuery.toLowerCase().trim();
+                const filtered = CIRCUIT_TEMPLATES.filter(c =>
+                    !q ||
+                    c.title[state.lang].toLowerCase().includes(q) ||
+                    c.title.en.toLowerCase().includes(q) ||
+                    c.keywords.some(k => q.includes(k) || k.includes(q))
+                );
+
+                container.innerHTML = `
+                    <div class="bg-slate-950/90 border border-amber-500/40 rounded-xl p-2.5 space-y-2">
+                        <div class="relative">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400 absolute left-3 top-2.5"></i>
+                            <input type="text" id="ai-search-input" value="${state.searchQuery}" oninput="handleSearch(this.value)" onkeydown="if(event.key==='Enter') generateAICircuit()" placeholder="${t.searchPlaceholder}" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400">
+                        </div>
+                        <button onclick="generateAICircuit()" class="w-full py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition">
+                            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                            <span>${t.aiGenBtn}</span>
+                        </button>
+                    </div>
+                    ${filtered.map(c => `
+                        <div class="sub-card bg-slate-950/80 border border-slate-800 hover:border-cyan-500/50 rounded-xl p-3 flex flex-col gap-2 transition">
+                            <div class="font-bold text-xs text-cyan-400">${c.title[state.lang]}</div>
+                            <p class="text-[11px] text-slate-400 leading-relaxed">${c.desc[state.lang]}</p>
+                            <button onclick="loadCircuitTemplate('${c.id}')" class="self-start px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold transition flex items-center gap-1">
+                                <i data-lucide="zap" class="w-3 h-3"></i>
+                                ${t.loadCircuitBtn}
+                            </button>
+                        </div>
+                    `).join('')}
+                `;
+                lucide.createIcons();
+                const inp = document.getElementById('ai-search-input');
+                if (inp && document.activeElement !== inp && state.searchQuery) {
+                    inp.focus();
+                    inp.setSelectionRange(inp.value.length, inp.value.length);
+                }
+                return;
+            }
+
+            // --- COMPONENT PALETTE TABS ---
+            container.className = "flex-1 overflow-y-auto p-2.5 grid grid-cols-2 gap-2 content-start";
+            const items = COMPONENT_CATALOG.filter(item => item.category === state.activeTab);
+            container.innerHTML = items.map(item => `
+                <button onclick="addComponentToBoard('${item.type}')" class="sub-card group bg-slate-950/80 hover:bg-slate-800/90 border border-slate-800 hover:border-cyan-500/60 rounded-xl p-2.5 flex flex-col items-center justify-between gap-2 transition text-center shadow-sm">
+                    <div class="w-16 h-12 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        ${renderComponentSVG({ type: item.type, props: item.defaultProps }, false, false)}
+                    </div>
+                    <span class="text-[11px] font-medium text-slate-200 leading-tight">${item.name[state.lang]}</span>
+                </button>
+            `).join('');
+        }
+
+        function handleSearch(val) {
+            state.searchQuery = val;
+            renderPalette();
+        }
+
+        function generateAICircuit() {
+            const q = state.searchQuery.toLowerCase().trim();
+            if (!q) {
+                loadCircuitTemplate('car_headlight');
+                return;
+            }
+            const match = CIRCUIT_TEMPLATES.find(c =>
+                c.title.en.toLowerCase().includes(q) ||
+                c.title.si.toLowerCase().includes(q) ||
+                c.keywords.some(k => q.includes(k))
+            );
+            if (match) {
+                loadCircuitTemplate(match.id);
+                return;
+            }
+            // Dynamic AI fallback circuit based on keywords
+            const hasMotor = q.includes('motor') || q.includes('fan') || q.includes('robot');
+            const hasBuzzer = q.includes('alarm') || q.includes('sound') || q.includes('buzzer');
+            const targetType = hasMotor ? 'motor' : (hasBuzzer ? 'buzzer' : 'led_green');
+
+            state.components = [
+                { uid: 'ai1', type: 'bat_9v', x: 144, y: 216, rotation: 0, props: { voltage: 9 } },
+                { uid: 'ai2', type: 'switch', x: 312, y: 144, rotation: 0, props: { closed: true } },
+                { uid: 'ai3', type: 'resistor', x: 456, y: 144, rotation: 0, props: { resistance: 220 } },
+                { uid: 'ai4', type: targetType, x: 624, y: 216, rotation: 0, props: { ...COMPONENT_CATALOG.find(c => c.type === targetType).defaultProps } }
+            ];
+            const tMeta = COMPONENT_CATALOG.find(c => c.type === targetType);
+            state.wires = [
+                { from: { uid: 'ai1', pin: 'pos' }, to: { uid: 'ai2', pin: 'p1' }, color: '#ef4444' },
+                { from: { uid: 'ai2', pin: 'p2' }, to: { uid: 'ai3', pin: 'p1' }, color: '#eab308' },
+                { from: { uid: 'ai3', pin: 'p2' }, to: { uid: 'ai4', pin: tMeta.pins[0].id }, color: '#22c55e' },
+                { from: { uid: 'ai4', pin: tMeta.pins[1].id }, to: { uid: 'ai1', pin: 'neg' }, color: '#3b82f6' }
+            ];
+            pushHistory();
+            renderBoard();
+            if (!state.isSimulating) toggleSimulation();
+            showToast(I18N[state.lang].loadedToast);
+        }
+
+        // =========================================================================
+        // 8. WORKBENCH OPERATIONS (GRID, DRAG, ROTATE 90°, WIRES)
+        // =========================================================================
+        function snapToGrid(val) {
+            return Math.round(val / GRID_SIZE) * GRID_SIZE;
+        }
+
+        function pushHistory() {
+            const snapshot = JSON.stringify({ components: state.components, wires: state.wires });
+            state.history = state.history.slice(0, state.historyIndex + 1);
+            state.history.push(snapshot);
+            state.historyIndex++;
+            updateHistoryButtons();
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btn-undo').disabled = state.historyIndex <= 0;
+            document.getElementById('btn-redo').disabled = state.historyIndex >= state.history.length - 1;
+        }
+
+        function undo() {
+            if (state.historyIndex > 0) {
+                state.historyIndex--;
+                const snap = JSON.parse(state.history[state.historyIndex]);
+                state.components = snap.components;
+                state.wires = snap.wires;
+                state.selectedUid = null;
+                renderBoard();
+                renderInspector();
+                updateHistoryButtons();
+            }
+        }
+
+        function redo() {
+            if (state.historyIndex < state.history.length - 1) {
+                state.historyIndex++;
+                const snap = JSON.parse(state.history[state.historyIndex]);
+                state.components = snap.components;
+                state.wires = snap.wires;
+                state.selectedUid = null;
+                renderBoard();
+                renderInspector();
+                updateHistoryButtons();
+            }
+        }
+
+        function addComponentToBoard(type) {
+            const meta = COMPONENT_CATALOG.find(c => c.type === type);
+            if (!meta) return;
+            const offset = (state.components.length % 6) * 24;
+            const newComp = {
+                uid: 'comp_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                type: meta.type,
+                x: snapToGrid(288 + offset),
+                y: snapToGrid(192 + offset),
+                rotation: 0,
+                props: { ...meta.defaultProps }
+            };
+            state.components.push(newComp);
+            state.selectedUid = newComp.uid;
+            pushHistory();
+            renderBoard();
+            renderInspector();
+        }
+
+        function rotateSelectedComponent() {
+            const comp = state.components.find(c => c.uid === state.selectedUid);
+            if (!comp) return;
+            comp.rotation = ((comp.rotation || 0) + 90) % 360;
+            pushHistory();
+            renderBoard();
+        }
+
+        function loadCircuitTemplate(templateId) {
+            const tpl = CIRCUIT_TEMPLATES.find(c => c.id === templateId);
+            if (!tpl) return;
+            state.components = JSON.parse(JSON.stringify(tpl.components));
+            state.wires = JSON.parse(JSON.stringify(tpl.wires));
+            state.selectedUid = state.components[0]?.uid || null;
+            pushHistory();
+            renderBoard();
+            renderInspector();
+            if (!state.isSimulating) toggleSimulation();
+            else runCircuitSimulation();
+            showToast(I18N[state.lang].loadedToast);
+        }
+
+        function clearBoard() {
+            state.components = [];
+            state.wires = [];
+            state.selectedUid = null;
+            state.wiringStart = null;
+            pushHistory();
+            renderBoard();
+            renderInspector();
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            const wb = document.getElementById('workbench');
+            const controls3d = document.getElementById('controls-3d');
+            const btn2d = document.getElementById('btn-view-2d');
+            const btn3d = document.getElementById('btn-view-3d');
+
+            if (mode === '3d') {
+                wb.classList.add('is-3d');
+                controls3d.classList.remove('hidden');
+                controls3d.classList.add('flex');
+                btn3d.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition bg-cyan-600 text-white flex items-center gap-1";
+                btn2d.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:bg-slate-800";
+                applyStageTransform();
+            } else {
+                wb.classList.remove('is-3d');
+                controls3d.classList.add('hidden');
+                controls3d.classList.remove('flex');
+                btn2d.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition bg-cyan-600 text-white";
+                btn3d.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:bg-slate-800 flex items-center gap-1";
+                wb.style.transform = `scale(${state.stageScale})`;
+                document.getElementById('ui-angle-info').textContent = "2D FLAT";
+            }
+        }
+
+        function rotateStage(dZ, dX) {
+            if (state.viewMode !== '3d') setViewMode('3d');
+            state.stageRotZ = (state.stageRotZ + dZ) % 360;
+            state.stageRotX = Math.max(20, Math.min(72, state.stageRotX + dX));
+            applyStageTransform();
+        }
+
+        function resetStageView() {
+            state.stageRotZ = 0;
+            state.stageRotX = 50;
+            state.stageScale = 1;
+            applyStageTransform();
+        }
+
+        function applyStageTransform() {
+            const wb = document.getElementById('workbench');
+            wb.style.transform = `rotateX(${state.stageRotX}deg) rotateZ(${state.stageRotZ}deg) scale(${state.stageScale})`;
+            document.getElementById('ui-angle-info').textContent = `3D X:${state.stageRotX}° Z:${state.stageRotZ}°`;
+        }
+
+        function setWireColor(hex) {
+            state.wireColor = hex;
+            document.querySelectorAll('.wire-color-btn').forEach(b => {
+                if (b.dataset.color === hex) b.classList.add('ring-2', 'ring-offset-2', 'ring-offset-slate-900', 'ring-white');
+                else b.classList.remove('ring-2', 'ring-offset-2', 'ring-offset-slate-900', 'ring-white');
+            });
+        }
+
+        // Exact Pin Coordinates with CSS center-rotation math
+        function getPinAbsolutePos(comp, pinId) {
+            const meta = COMPONENT_CATALOG.find(c => c.type === comp.type);
+            const pin = meta.pins.find(p => p.id === pinId);
+            if (!pin) return { x: comp.x, y: comp.y };
+
+            const cx = meta.width / 2;
+            const cy = meta.height / 2;
+            const dx = pin.x - cx;
+            const dy = pin.y - cy;
+            const rad = ((comp.rotation || 0) * Math.PI) / 180;
+
+            const rx = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
+            const ry = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
+
+            return {
+                x: comp.x + rx,
+                y: comp.y + ry
+            };
+        }
+
+        function handlePinClick(e, uid, pinId) {
+            e.stopPropagation();
+            if (!state.wiringStart) {
+                state.wiringStart = { uid, pin: pinId };
+                document.getElementById('btn-cancel-wire').classList.remove('hidden');
+                updateUIText();
+                renderBoard();
+            } else {
+                if (state.wiringStart.uid === uid && state.wiringStart.pin === pinId) {
+                    cancelWiring();
+                    return;
+                }
+                state.wires.push({
+                    id: 'w_' + Date.now(),
+                    from: { ...state.wiringStart },
+                    to: { uid, pin: pinId },
+                    color: state.wireColor
+                });
+                state.wiringStart = null;
+                document.getElementById('btn-cancel-wire').classList.add('hidden');
+                pushHistory();
+                updateUIText();
+                renderBoard();
+            }
+        }
+
+        function cancelWiring() {
+            state.wiringStart = null;
+            document.getElementById('btn-cancel-wire').classList.add('hidden');
+            updateUIText();
+            renderBoard();
+        }
+
+        function removeWire(wireIndex) {
+            state.wires.splice(wireIndex, 1);
+            pushHistory();
+            renderBoard();
+        }
+
+        function renderBoard() {
+            runCircuitSimulation();
+            const layer = document.getElementById('components-layer');
+            layer.innerHTML = '';
+
+            state.components.forEach(comp => {
+                const meta = COMPONENT_CATALOG.find(c => c.type === comp.type);
+                const isSelected = state.selectedUid === comp.uid;
+                const isBlown = comp.props.blown || state.simResults.blownUids.has(comp.uid);
+                const isPowered = !isBlown && state.simResults.poweredUids.has(comp.uid);
+
+                const el = document.createElement('div');
+                el.className = `comp-node absolute cursor-move ${isSelected ? 'selected' : ''}`;
+                el.style.left = comp.x + 'px';
+                el.style.top = comp.y + 'px';
+                el.style.width = meta.width + 'px';
+                el.style.height = meta.height + 'px';
+                el.style.transform = `rotate(${comp.rotation || 0}deg)`;
+
+                el.innerHTML = renderComponentSVG(comp, isPowered, isBlown);
+
+                meta.pins.forEach(pin => {
+                    const isWiringThis = state.wiringStart && state.wiringStart.uid === comp.uid && state.wiringStart.pin === pin.id;
+                    const pinEl = document.createElement('div');
+                    pinEl.className = `pin-dot absolute w-3.5 h-3.5 rounded-full bg-slate-200 border-2 border-slate-900 z-30 ${isWiringThis ? 'active-pin' : ''}`;
+                    pinEl.style.left = (pin.x - 7) + 'px';
+                    pinEl.style.top = (pin.y - 7) + 'px';
+                    pinEl.title = `${pin.label}`;
+                    pinEl.addEventListener('click', (e) => handlePinClick(e, comp.uid, pin.id));
+                    el.appendChild(pinEl);
+                });
+
+                el.addEventListener('mousedown', (e) => startDragComponent(e, comp));
+                el.addEventListener('touchstart', (e) => startDragComponent(e, comp), { passive: false });
+                el.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    if (comp.type === 'switch') {
+                        comp.props.closed = !comp.props.closed;
+                        pushHistory();
+                        renderBoard();
+                        renderInspector();
+                    } else if (comp.type === 'push_button') {
+                        comp.props.pressed = !comp.props.pressed;
+                        pushHistory();
+                        renderBoard();
+                        renderInspector();
+                    }
+                });
+
+                layer.appendChild(el);
+            });
+
+            renderWires();
+        }
+
+        function renderWires() {
+            const svg = document.getElementById('wires-svg');
+            let paths = '';
+
+            state.wires.forEach((w, idx) => {
+                const c1 = state.components.find(c => c.uid === w.from.uid);
+                const c2 = state.components.find(c => c.uid === w.to.uid);
+                if (!c1 || !c2) return;
+
+                const p1 = getPinAbsolutePos(c1, w.from.pin);
+                const p2 = getPinAbsolutePos(c2, w.to.pin);
+                const midX = (p1.x + p2.x) / 2;
+                const d = `M ${p1.x} ${p1.y} C ${midX} ${p1.y}, ${midX} ${p2.y}, ${p2.x} ${p2.y}`;
+
+                paths += `
+                    <g class="pointer-events-auto cursor-pointer group" onclick="removeWire(${idx})" title="Click to delete wire">
+                        <path d="${d}" fill="none" stroke="rgba(0,0,0,0.55)" stroke-width="6" stroke-linecap="round"/>
+                        <path d="${d}" fill="none" stroke="${w.color}" stroke-width="3.5" stroke-linecap="round" class="group-hover:stroke-white transition-colors"/>
+                    </g>
+                `;
+            });
+
+            if (state.wiringStart) {
+                const c1 = state.components.find(c => c.uid === state.wiringStart.uid);
+                if (c1) {
+                    const p1 = getPinAbsolutePos(c1, state.wiringStart.pin);
+                    paths += `<line x1="${p1.x}" y1="${p1.y}" x2="${state.mousePos.x}" y2="${state.mousePos.y}" stroke="${state.wireColor}" stroke-width="3" stroke-dasharray="6 4"/>`;
+                }
+            }
+            svg.innerHTML = paths;
+        }
+
+        let dragState = null;
+        function startDragComponent(e, comp) {
+            if (e.target.classList.contains('pin-dot')) return;
+            e.stopPropagation();
+            state.selectedUid = comp.uid;
+            renderInspector();
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            dragState = {
+                comp,
+                startX: clientX,
+                startY: clientY,
+                origX: comp.x,
+                origY: comp.y,
+                moved: false
+            };
+            renderBoard();
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            const wbRect = document.getElementById('workbench').getBoundingClientRect();
+            state.mousePos = {
+                x: Math.max(0, Math.min(960, e.clientX - wbRect.left)),
+                y: Math.max(0, Math.min(640, e.clientY - wbRect.top))
+            };
+            if (state.wiringStart) renderWires();
+
+            if (!dragState) return;
+            const dx = e.clientX - dragState.startX;
+            const dy = e.clientY - dragState.startY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragState.moved = true;
+
+            dragState.comp.x = Math.max(0, Math.min(960 - 96, snapToGrid(dragState.origX + dx)));
+            dragState.comp.y = Math.max(0, Math.min(640 - 72, snapToGrid(dragState.origY + dy)));
+            renderBoard();
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!dragState) return;
+            const t = e.touches[0];
+            const dx = t.clientX - dragState.startX;
+            const dy = t.clientY - dragState.startY;
+            dragState.moved = true;
+            dragState.comp.x = Math.max(0, Math.min(960 - 96, snapToGrid(dragState.origX + dx)));
+            dragState.comp.y = Math.max(0, Math.min(640 - 72, snapToGrid(dragState.origY + dy)));
+            renderBoard();
+        }, { passive: false });
+
+        window.addEventListener('mouseup', () => {
+            if (dragState && dragState.moved) pushHistory();
+            dragState = null;
+        });
+        window.addEventListener('touchend', () => {
+            if (dragState && dragState.moved) pushHistory();
+            dragState = null;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+            if (e.key === 'Escape') cancelWiring();
+            if (e.key === 'Delete' && state.selectedUid) deleteSelectedComponent();
+            if (e.key === 'r' || e.key === 'R') rotateSelectedComponent();
+        });
+
+        // =========================================================================
+        // 9. COMPONENT INSPECTOR
+        // =========================================================================
+        function renderInspector() {
+            const t = I18N[state.lang];
+            const container = document.getElementById('inspector-content');
+            const actions = document.getElementById('comp-actions');
+            const comp = state.components.find(c => c.uid === state.selectedUid);
+
+            if (!comp) {
+                actions.classList.add('hidden');
+                container.innerHTML = `<p id="ui-no-selection">${t.noSelection}</p>`;
+                return;
+            }
+
+            actions.classList.remove('hidden');
+            const meta = COMPONENT_CATALOG.find(c => c.type === comp.type);
+            let html = `<div class="font-bold text-white text-sm mb-2.5 pb-1.5 border-b border-slate-800">${meta.name[state.lang]}</div>`;
+
+            if (comp.type === 'resistor' || comp.type === 'potentiometer') {
+                html += `
+                    <label class="block text-[11px] text-slate-300 mb-1">${t.valResistance}</label>
+                    <input type="number" min="1" max="1000000" value="${comp.props.resistance}" onchange="updateCompProp('resistance', Math.max(1, Number(this.value)))" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs">
+                `;
+            }
+            if (comp.props.voltage !== undefined) {
+                html += `
+                    <label class="block text-[11px] text-slate-300 mb-1">${t.valVoltage}</label>
+                    <input type="range" min="1" max="24" step="0.5" value="${comp.props.voltage}" oninput="updateCompProp('voltage', Number(this.value))" class="w-full accent-cyan-500 mb-1">
+                    <div class="text-right font-mono text-cyan-400 font-bold">${comp.props.voltage} V</div>
+                `;
+            }
+            if (comp.type === 'ldr') {
+                html += `
+                    <label class="block text-[11px] text-slate-300 mb-1">${t.valLight}</label>
+                    <input type="range" min="0" max="100" value="${comp.props.light}" oninput="updateLDRLight(Number(this.value))" class="w-full accent-amber-400 mb-1">
+                    <div class="text-right font-mono text-amber-300">${comp.props.light}% (${comp.props.resistance}Ω)</div>
+                `;
+            }
+            if (comp.type === 'thermistor') {
+                html += `
+                    <label class="block text-[11px] text-slate-300 mb-1">${t.valTemp}</label>
+                    <input type="range" min="0" max="100" value="${comp.props.temp}" oninput="updateCompProp('temp', Number(this.value))" class="w-full accent-sky-400 mb-1">
+                    <div class="text-right font-mono text-sky-300">${comp.props.temp}°C</div>
+                `;
+            }
+            if (comp.type === 'switch' || comp.type === 'push_button') {
+                const isSw = comp.type === 'switch';
+                const active = isSw ? comp.props.closed : comp.props.pressed;
+                html += `
+                    <button onclick="updateCompProp('${isSw ? 'closed' : 'pressed'}', ${!active})" class="w-full py-2 rounded-xl font-bold text-xs transition ${active ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
+                        ${active ? t.switchOn : t.switchOff}
+                    </button>
+                `;
+            }
+            if (comp.props.blown) {
+                html += `
+                    <button onclick="repairAllBlown()" class="mt-2 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+                        ${t.repairBlown}
+                    </button>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function updateCompProp(key, val) {
+            const comp = state.components.find(c => c.uid === state.selectedUid);
+            if (!comp) return;
+            comp.props[key] = val;
+            pushHistory();
+            renderBoard();
+            renderInspector();
+        }
+
+        function updateLDRLight(val) {
+            const comp = state.components.find(c => c.uid === state.selectedUid);
+            if (!comp) return;
+            comp.props.light = val;
+            comp.props.resistance = Math.max(50, Math.round(25000 * Math.pow(0.93, val)));
+            renderBoard();
+            renderInspector();
+        }
+
+        function repairAllBlown() {
+            state.components.forEach(c => { delete c.props.blown; });
+            state.simResults.blownUids.clear();
+            renderBoard();
+            renderInspector();
+        }
+
+        function deleteSelectedComponent() {
+            if (!state.selectedUid) return;
+            state.components = state.components.filter(c => c.uid !== state.selectedUid);
+            state.wires = state.wires.filter(w => w.from.uid !== state.selectedUid && w.to.uid !== state.selectedUid);
+            state.selectedUid = null;
+            pushHistory();
+            renderBoard();
+            renderInspector();
+        }
+
+        // =========================================================================
+        // 10. SIMULATION ENGINE: OHM'S LAW, SHORT CIRCUIT & BULB/FUSE BLOWING
+        // =========================================================================
+        function toggleSimulation() {
+            state.isSimulating = !state.isSimulating;
+            const btn = document.getElementById('btn-sim');
+            const indicator = document.getElementById('sim-indicator');
+
+            if (state.isSimulating) {
+                btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-md shadow-rose-600/25 transition";
+                indicator.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0";
+            } else {
+                btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/25 transition";
+                indicator.className = "w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0";
+                stopBuzzerAudio();
+            }
+            updateUIText();
+            renderBoard();
+        }
+
+        function runCircuitSimulation() {
+            const poweredUids = new Set();
+            const blownUids = new Set();
+            let totalVoltage = 0;
+            let totalResistance = 0;
+            let hasClosedLoop = false;
+            let shortCircuit = false;
+            let overcurrent = false;
+            let fuseBlown = false;
+            let hasBuzzerActive = false;
+
+            if (state.isSimulating) {
+                const sources = state.components.filter(c =>
+                    ['bat_9v', 'bat_aa', 'solar_panel', 'bat_dc', 'ac_source', 'arduino'].includes(c.type)
+                );
+
+                sources.forEach(src => {
+                    const adj = {};
+                    const addEdge = (a, b) => {
+                        if (!adj[a]) adj[a] = [];
+                        if (!adj[b]) adj[b] = [];
+                        adj[a].push(b);
+                        adj[b].push(a);
+                    };
+
+                    state.wires.forEach(w => addEdge(`${w.from.uid}:${w.from.pin}`, `${w.to.uid}:${w.to.pin}`));
+
+                    state.components.forEach(comp => {
+                        if (comp.uid === src.uid) return;
+                        if (comp.props.blown) return; // Blown fuse/bulb breaks circuit!
+                        if (comp.type === 'switch' && !comp.props.closed) return;
+                        if (comp.type === 'push_button' && !comp.props.pressed) return;
+
+                        const meta = COMPONENT_CATALOG.find(c => c.type === comp.type);
+                        if (meta.pins.length >= 2) {
+                            addEdge(`${comp.uid}:${meta.pins[0].id}`, `${comp.uid}:${meta.pins[1].id}`);
+                        }
+                    });
+
+                    const startPin = src.type === 'arduino' ? '5v' : 'pos';
+                    const endPin = src.type === 'arduino' ? 'gnd' : 'neg';
+                    const startNode = `${src.uid}:${startPin}`;
+                    const targetNode = `${src.uid}:${endPin}`;
+
+                    const visited = new Set([startNode]);
+                    const parent = {};
+                    const queue = [startNode];
+                    let found = false;
+
+                    while (queue.length > 0) {
+                        const curr = queue.shift();
+                        if (curr === targetNode) { found = true; break; }
+                        (adj[curr] || []).forEach(nxt => {
+                            if (!visited.has(nxt)) {
+                                visited.add(nxt);
+                                parent[nxt] = curr;
+                                queue.push(nxt);
+                            }
+                        });
+                    }
+
+                    if (found) {
+                        hasClosedLoop = true;
+                        const srcV = src.type === 'arduino' ? 5 : (src.props.voltage || 9);
+                        totalVoltage += srcV;
+
+                        // Collect path components
+                        const loopComps = [];
+                        let curr = targetNode;
+                        while (curr) {
+                            const uid = curr.split(':')[0];
+                            const comp = state.components.find(c => c.uid === uid);
+                            if (comp && comp.uid !== src.uid && !loopComps.includes(comp)) {
+                                loopComps.push(comp);
+                            }
+                            curr = parent[curr];
+                        }
+
+                        // Calculate loop resistance
+                        let loopR = 0;
+                        loopComps.forEach(c => {
+                            if (c.props.resistance) loopR += c.props.resistance;
+                            else if (c.type.startsWith('led_') || c.type === 'rgb_led') loopR += 15;
+                        });
+
+                        totalResistance += loopR;
+                        const loopCurrentMa = (srcV / Math.max(0.5, loopR)) * 1000;
+
+                        // Check Short Circuit (No load resistance)
+                        if (loopR <= 2) {
+                            shortCircuit = true;
+                        }
+
+                        // Check Fuse protection first
+                        const fuseComp = loopComps.find(c => c.type === 'fuse');
+                        if (fuseComp && loopCurrentMa > (fuseComp.props.maxMa || 500)) {
+                            fuseComp.props.blown = true;
+                            blownUids.add(fuseComp.uid);
+                            fuseBlown = true;
+                            return; // Fuse breaks circuit safely
+                        }
+
+                        // Check Overcurrent on Bulbs / LEDs
+                        loopComps.forEach(c => {
+                            if ((c.type.startsWith('led_') || c.type === 'rgb_led' || c.type === 'bulb') && c.props.maxMa) {
+                                if (loopCurrentMa > c.props.maxMa * 1.8) {
+                                    c.props.blown = true;
+                                    blownUids.add(c.uid);
+                                    overcurrent = true;
+                                }
+                            }
+                            if (!c.props.blown) {
+                                poweredUids.add(c.uid);
+                                if (c.type === 'buzzer' || c.type === 'speaker') hasBuzzerActive = true;
+                            }
+                        });
+                        poweredUids.add(src.uid);
+                    }
+                });
+            }
+
+            const currentAmps = hasClosedLoop && totalVoltage > 0 ? (totalVoltage / Math.max(0.5, totalResistance)) : 0;
+            const currentMa = currentAmps * 1000;
+            const powerMw = totalVoltage * currentMa;
+
+            if (hasBuzzerActive && state.isSimulating && state.soundEnabled) startBuzzerAudio();
+            else stopBuzzerAudio();
+
+            state.simResults = {
+                active: hasClosedLoop,
+                voltage: totalVoltage,
+                currentMa,
+                resistance: totalResistance,
+                powerMw,
+                poweredUids,
+                blownUids,
+                shortCircuit,
+                overcurrent,
+                fuseBlown
+            };
+            updateOhmsLawUI();
+        }
+
+        function updateOhmsLawUI() {
+            const t = I18N[state.lang];
+            const r = state.simResults;
+            document.getElementById('ohm-v').textContent = `${r.voltage.toFixed(2)} V`;
+            document.getElementById('ohm-i').textContent = `${r.currentMa.toFixed(1)} mA`;
+            document.getElementById('ohm-r').textContent = `${r.resistance} Ω`;
+            document.getElementById('ohm-p').textContent = `${r.powerMw.toFixed(1)} mW`;
+
+            const expEl = document.getElementById('ohm-explanation');
+            const alertsEl = document.getElementById('circuit-alerts');
+            alertsEl.innerHTML = '';
+
+            const hasAnyBlown = state.components.some(c => c.props.blown);
+
+            if (r.shortCircuit) {
+                alertsEl.innerHTML += `
+                    <div class="p-2.5 rounded-xl bg-rose-950/90 border border-rose-500 text-rose-200 text-[11px] font-semibold flex items-start gap-2">
+                        <i data-lucide="alert-octagon" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
+                        <span>${t.warnShort}</span>
+                    </div>`;
+            }
+            if (r.overcurrent || hasAnyBlown) {
+                alertsEl.innerHTML += `
+                    <div class="p-2.5 rounded-xl bg-amber-950/90 border border-amber-500 text-amber-200 text-[11px] font-semibold flex flex-col gap-2">
+                        <div class="flex items-start gap-2">
+                            <i data-lucide="flame" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                            <span>${r.fuseBlown ? t.warnFuse : t.warnBlown}</span>
+                        </div>
+                        <button onclick="repairAllBlown()" class="w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition">
+                            ${t.repairBlown}
+                        </button>
+                    </div>`;
+            }
+
+            if (!state.isSimulating) {
+                expEl.textContent = t.ohmDefault;
+            } else if (r.active) {
+                expEl.innerHTML = `V = I × R → <b>${r.voltage}V</b> / <b>${Math.max(1, r.resistance)}Ω</b> = <b>${r.currentMa.toFixed(1)} mA</b>`;
+            } else {
+                expEl.textContent = t.warnOpen;
+            }
+            lucide.createIcons();
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('icon-sound').setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+            lucide.createIcons();
+            if (!state.soundEnabled) stopBuzzerAudio();
+        }
+
+        function startBuzzerAudio() {
+            if (buzzerOsc) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                buzzerOsc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                buzzerOsc.type = 'square';
+                buzzerOsc.frequency.setValueAtTime(2100, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+                buzzerOsc.connect(gain);
+                gain.connect(audioCtx.destination);
+                buzzerOsc.start();
+            } catch (e) {}
+        }
+
+        function stopBuzzerAudio() {
+            if (buzzerOsc) {
+                try { buzzerOsc.stop(); buzzerOsc.disconnect(); } catch (e) {}
+                buzzerOsc = null;
+            }
+        }
+
+        // =========================================================================
+        // 11. TUTORIAL MODAL & LOCALSTORAGE SAVE/LOAD
+        // =========================================================================
+        let activeTutorial = null;
+        function openTutorialModal(tutId) {
+            activeTutorial = BEGINNER_TUTORIALS.find(t => t.id === tutId);
+            if (!activeTutorial) return;
+            document.getElementById('tut-modal-title').textContent = activeTutorial.title[state.lang];
+            document.getElementById('tut-modal-body').innerHTML = `
+                <ol class="list-decimal pl-4 space-y-2.5 text-slate-200">
+                    ${activeTutorial.steps.map(s => `<li>${s[state.lang]}</li>`).join('')}
+                </ol>
+            `;
+            document.getElementById('modal-tutorial').classList.remove('hidden');
+            document.getElementById('modal-tutorial').classList.add('flex');
+        }
+
+        function closeTutorialModal() {
+            document.getElementById('modal-tutorial').classList.add('hidden');
+            document.getElementById('modal-tutorial').classList.remove('flex');
+        }
+
+        function loadTutorialCircuit() {
+            if (!activeTutorial) return;
+            closeTutorialModal();
+            loadCircuitTemplate(activeTutorial.circuit.id);
+        }
+
+        const STORAGE_KEY = 'sl_lab_electronic_projects_v3';
+        function openSaveModal() {
+            document.getElementById('modal-save').classList.remove('hidden');
+            document.getElementById('modal-save').classList.add('flex');
+            document.getElementById('save-project-name').focus();
+        }
+
+        function closeModals() {
+            document.getElementById('modal-save').classList.add('hidden');
+            document.getElementById('modal-save').classList.remove('flex');
+            document.getElementById('modal-load').classList.add('hidden');
+            document.getElementById('modal-load').classList.remove('flex');
+        }
+
+        function confirmSaveProject() {
+            const name = document.getElementById('save-project-name').value.trim() || `SL Circuit ${new Date().toLocaleTimeString()}`;
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            saved.unshift({
+                id: 'proj_' + Date.now(),
+                name,
+                date: new Date().toLocaleDateString(),
+                components: state.components,
+                wires: state.wires
+            });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+            closeModals();
+            showToast(I18N[state.lang].savedToast);
+        }
+
+        function openLoadModal() {
+            const list = document.getElementById('saved-projects-list');
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            list.innerHTML = saved.length === 0
+                ? `<p class="text-xs text-slate-400 text-center py-8">${I18N[state.lang].noSavedProjects}</p>`
+                : saved.map((p, idx) => `
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-xs text-white">${p.name}</div>
+                            <div class="text-[10px] text-slate-400">${p.date} • ${p.components.length} Components</div>
+                        </div>
+                        <button onclick="loadSavedProject(${idx})" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Load</button>
+                    </div>
+                `).join('');
+            document.getElementById('modal-load').classList.remove('hidden');
+            document.getElementById('modal-load').classList.add('flex');
+        }
+
+        function loadSavedProject(idx) {
+            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            const proj = saved[idx];
+            if (!proj) return;
+            state.components = proj.components;
+            state.wires = proj.wires;
+            closeModals();
+            pushHistory();
+            renderBoard();
+            showToast(I18N[state.lang].loadedToast);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        // =========================================================================
+        // 12. INITIALIZE ON WINDOW LOAD
+        // =========================================================================
+        window.onload = function() {
+            lucide.createIcons();
+            updateUIText();
+            renderPalette();
+            loadCircuitTemplate('car_headlight');
+        };
+    </script>
+</body>
+</html>
